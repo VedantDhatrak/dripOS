@@ -1,0 +1,19 @@
+{
+  "name": "dripos-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspace=@dripos/shared && npm run typecheck --workspace=@dripos/api && npm run typecheck --workspace=mobile",
+    "test": "npm test --workspace=@dripos/shared && npm test --workspace=@dripos/api",
+    "dev:api": "npm run dev --workspace=@dripos/api",
+    "dev:mobile": "npm run start --workspace=mobile"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0"
+  }
+}
+

@@ -1,0 +1,20 @@
+Terminate batch job (Y/N)? 
+PS F:\vedant\dripOS> npm run dev:api
+
+> dripos-monorepo@0.1.0 dev:api
+> npm run dev --workspace=@dripos/api
+
+
+> @dripos/api@0.1.0 dev  
+> tsx watch src/server.ts
+
+{"level":30,"time":1796224355788,"service":"dripos-api","dbName":"dripOS","msg":"Connected to MongoDB"}
+{"level":30,"time":1796224355792,"service":"dripos-api","visionModel":"gemini-3.5-flash-lite","msg":"Initialized GeminiProvider for AI garment analysis"}
+{"level":30,"time":1796224355813,"service":"dripos-api","port":4000,"env":"development","msg":"DripOS API server listening"}
+{"level":30,"time":1796224399042,"service":"dripos-api","requestId":"ea9b8959-16b6-48b9-b921-45be6de877b1","method":"POST","path":"/api/v1/items/6b10348b051367d5da24a146/retag","statusCode":202,"durationMs":69}{"level":30,"time":1796224399123,"service":"dripos-api","itemId":"6b10348b051367d5da24a146","mediaId":"6b10348a051367d5da24a143","provider":"gemini","mimeType":"image/webp","bytes":21050,"msg":"Starting Vision 
+garment tagging"}
+{"level":30,"time":1796224399416,"service":"dripos-api","requestId":"32800142-60a3-4293-8f43-3ed94e938a91","method":"GET","path":"/api/v1/items?limit=40","statusCode":200,"durationMs":322}
+{"level":30,"time":1796224401793,"service":"dripos-api","requestId":"a73e94ac-f580-44ae-a906-f91f667945df","method":"GET","path":"/api/v1/items?limit=40","statusCode":304,"durationMs":276}
+{"level":30,"time":1796224403880,"service":"dripos-api","requestId":"6a2a660d-5553-4aee-9f2a-9c00a37de451","method":"GET","path":"/api/v1/items?limit=40","statusCode":304,"durationMs":41}
+{"level":30,"time":1796224404128,"service":"dripos-api","itemId":"6b10348b051367d5da24a146","mediaId":"6b10348a051367d5da24a143","modelUsed":"gemini-3.5-flash-lite","category":"top","durationMs":5094,"msg":"Vision garment tagging completed"}
+{"level":30,"time":1796224406022,"service":"dripos-api","requestId":"3d2b7a4a-6740-4947-b6e1-0d7d66de0117","method":"GET","path":"/api/v1/items?limit=40","statusCode":200,"durationMs":60}
