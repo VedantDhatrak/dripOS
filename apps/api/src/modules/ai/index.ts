@@ -13,12 +13,16 @@ export function getAIProvider(): AIProvider {
 
   if (env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 0) {
     logger.info(
-      { visionModel: env.GEMINI_VISION_MODEL },
-      'Initialized GeminiProvider for AI garment analysis'
+      {
+        visionModel: env.GEMINI_VISION_MODEL,
+        stylistModel: env.GEMINI_STYLIST_MODEL,
+      },
+      'Initialized GeminiProvider for AI garment analysis and styling'
     );
     cachedProvider = new GeminiProvider(
       env.GEMINI_API_KEY.trim(),
-      env.GEMINI_VISION_MODEL
+      env.GEMINI_VISION_MODEL,
+      env.GEMINI_STYLIST_MODEL
     );
     return cachedProvider;
   }

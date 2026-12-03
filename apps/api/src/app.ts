@@ -13,6 +13,8 @@ import { ItemsService } from './modules/items/items.service';
 import { createMediaRouter } from './modules/media/media.routes';
 import { mongoMediaStore } from './modules/media/mongoMediaStore';
 import type { MediaStore } from './modules/media/storageProvider';
+import { createOutfitsRouter } from './modules/outfits/outfits.routes';
+import { OutfitsService } from './modules/outfits/outfits.service';
 import { healthRouter } from './routes/health';
 
 export interface CreateAppOptions {
@@ -26,6 +28,7 @@ export function createApp(options: CreateAppOptions = {}) {
   const mediaStore = options.mediaStore ?? mongoMediaStore;
   const aiProvider = options.aiProvider ?? getAIProvider();
   const itemsService = new ItemsService(mediaStore, aiProvider);
+  const outfitsService = new OutfitsService(aiProvider);
 
   app.use(helmet());
   app.use(
@@ -51,6 +54,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   apiV1.use('/media', createMediaRouter(mediaStore));
   apiV1.use('/items', createItemsRouter(itemsService));
+  apiV1.use('/outfits', createOutfitsRouter(outfitsService));
 
   app.use('/api/v1', apiV1);
 

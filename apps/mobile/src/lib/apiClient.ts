@@ -2,7 +2,13 @@ import { File, UploadType } from 'expo-file-system';
 import type {
   ClothingItem,
   CreateClothingItemInput,
+  CreateOutfitInput,
+  GenerateOutfitsInput,
+  GenerateOutfitsResponse,
   ListItemsQuery,
+  ListOutfitsQuery,
+  OutfitRating,
+  PopulatedOutfit,
   UpdateClothingItemInput,
   UploadMediaResponse,
 } from '@dripos/shared';
@@ -158,6 +164,76 @@ export async function retagClothingItem(id: string): Promise<ClothingItem> {
 
 export async function deleteClothingItem(id: string): Promise<void> {
   return requestJson<void>(`/api/v1/items/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export interface ListOutfitsResponse {
+  outfits: PopulatedOutfit[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export async function generateOutfits(
+  input: Partial<GenerateOutfitsInput>
+): Promise<GenerateOutfitsResponse> {
+  return requestJson<GenerateOutfitsResponse>('/api/v1/outfits/generate', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function saveOutfit(
+  input: CreateOutfitInput
+): Promise<PopulatedOutfit> {
+  const data = await requestJson<{ outfit: PopulatedOutfit }>('/api/v1/outfits', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return data.outfit;
+}
+
+export async function listOutfits(
+  query: Partial<ListOutfitsQuery> = {}
+): Promise<ListOutfitsResponse> {
+  const params = new URLSearchParams();
+  if (query.favoriteOnly !== undefined) {
+    params.set('favoriteOnly', String(query.favoriteOnly));
+  }
+  if (query.page) params.set('page', String(query.page));
+  if (query.limit) params.set('limit', String(query.limit));
+
+  const qs = params.toString();
+  return requestJson<ListOutfitsResponse>(
+    `/api/v1/outfits${qs ? `?${qs}` : ''}`
+  );
+}
+
+export async function logOutfitWear(id: string): Promise<PopulatedOutfit> {
+  const data = await requestJson<{ outfit: PopulatedOutfit }>(
+    `/api/v1/outfits/${id}/wear`,
+    { method: 'POST' }
+  );
+  return data.outfit;
+}
+
+export async function rateOutfit(
+  id: string,
+  rating: OutfitRating
+): Promise<PopulatedOutfit> {
+  const data = await requestJson<{ outfit: PopulatedOutfit }>(
+    `/api/v1/outfits/${id}/feedback`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ rating }),
+    }
+  );
+  return data.outfit;
+}
+
+export async function deleteOutfit(id: string): Promise<void> {
+  return requestJson<void>(`/api/v1/outfits/${id}`, {
     method: 'DELETE',
   });
 }

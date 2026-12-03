@@ -1,8 +1,9 @@
-import type {
-  GapAnalysisSuggestion,
-  GeneratedOutfitDraft,
-  GenerateOutfitsInput,
-  VisionGarmentAnalysis,
+import {
+  computeItemSignature,
+  type GapAnalysisSuggestion,
+  type GeneratedOutfitDraft,
+  type GenerateOutfitsInput,
+  type VisionGarmentAnalysis,
 } from '@dripos/shared';
 import type {
   AIProvider,
@@ -39,12 +40,79 @@ export class MockAIProvider implements AIProvider {
     };
   }
 
-  async generateOutfits(_input: {
+  async generateOutfits(input: {
     request: GenerateOutfitsInput;
     candidates: CompactGarmentContext[];
     tasteMemory?: TasteMemoryContext;
+    blockedSignatures?: string[];
+    requireFootwear?: boolean;
   }): Promise<{ outfits: GeneratedOutfitDraft[]; modelUsed: string }> {
-    return { outfits: [], modelUsed: 'mock-fallback' };
+    const blocked = new Set(input.blockedSignatures ?? []);
+    const requireFootwear = input.requireFootwear ?? true;
+    const tops = input.candidates.filter((c) => c.cat === 'top');
+    const bottoms = input.candidates.filter((c) => c.cat === 'bottom');
+    const shoes = input.candidates.filter((c) => c.cat === 'footwear');
+    const onePieces = input.candidates.filter((c) => c.cat === 'one_piece');
+    const outerwear = input.candidates.filter((c) => c.cat === 'outerwear');
+
+    const drafts: GeneratedOutfitDraft[] = [];
+    const seen = new Set<string>(blocked);
+    const shoeOptions: Array<CompactGarmentContext | null> =
+      shoes.length > 0 ? shoes : requireFootwear ? [] : [null];
+
+    for (const top of tops) {
+      for (const bottom of bottoms) {
+        for (const shoe of shoeOptions) {
+          if (drafts.length >= input.request.count) break;
+          const items: GeneratedOutfitDraft['items'] = [
+            { itemId: top.id, slot: 'top' },
+            { itemId: bottom.id, slot: 'bottom' },
+          ];
+          if (shoe) {
+            items.push({ itemId: shoe.id, slot: 'footwear' });
+          }
+          if (outerwear[0] && drafts.length % 2 === 1) {
+            items.push({ itemId: outerwear[0].id, slot: 'outerwear' });
+          }
+
+          const sig = computeItemSignature(items.map((i) => i.itemId));
+          if (seen.has(sig)) continue;
+          seen.add(sig);
+
+          drafts.push({
+            name: `${top.c1} & ${bottom.c1} Fit`,
+            occasion: input.request.occasion ?? 'Casual everyday',
+            items,
+            stylistNote: shoe
+              ? `Pairs your ${top.c1} ${top.sub} with ${bottom.c1} ${bottom.sub} and ${shoe.c1} ${shoe.sub}.`
+              : `Pairs your ${top.c1} ${top.sub} with ${bottom.c1} ${bottom.sub}. Finish with clean sneakers or loafers.`,
+            colorHarmonyNote: `${top.c1} balances cleanly with ${bottom.c1}.`,
+          });
+        }
+      }
+    }
+
+    for (const piece of onePieces) {
+      for (const shoe of shoes) {
+        if (drafts.length >= input.request.count) break;
+        const items: GeneratedOutfitDraft['items'] = [
+          { itemId: piece.id, slot: 'one_piece' },
+          { itemId: shoe.id, slot: 'footwear' },
+        ];
+        const sig = computeItemSignature(items.map((i) => i.itemId));
+        if (seen.has(sig)) continue;
+        seen.add(sig);
+
+        drafts.push({
+          name: `${piece.c1} One-Piece Look`,
+          occasion: input.request.occasion ?? 'Effortless outing',
+          items,
+          stylistNote: `Clean single-piece silhouette anchored with ${shoe.c1} ${shoe.sub}.`,
+        });
+      }
+    }
+
+    return { outfits: drafts, modelUsed: 'mock-fallback' };
   }
 
   async analyzeWardrobeGaps(_input: {
@@ -53,4 +121,3 @@ export class MockAIProvider implements AIProvider {
     return { suggestions: [], modelUsed: 'mock-fallback' };
   }
 }
-

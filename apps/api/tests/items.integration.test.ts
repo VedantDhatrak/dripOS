@@ -45,7 +45,9 @@ describe('Phase 1 Media & Items Integration', () => {
   const app = createApp({ aiProvider: new MockAIProvider() });
 
   beforeAll(async () => {
-    mongoServer = await MongoMemoryServer.create();
+    mongoServer = await MongoMemoryServer.create({
+      instance: { launchTimeout: 30000 },
+    });
     await connectDatabase(mongoServer.getUri());
   }, 60000);
 

@@ -42,6 +42,9 @@ export interface AIProvider {
     request: GenerateOutfitsInput;
     candidates: CompactGarmentContext[];
     tasteMemory?: TasteMemoryContext;
+    blockedSignatures?: string[];
+    retryFeedback?: string;
+    requireFootwear?: boolean;
   }): Promise<{
     outfits: GeneratedOutfitDraft[];
     modelUsed: string;

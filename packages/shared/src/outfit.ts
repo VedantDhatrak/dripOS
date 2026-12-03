@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   GarmentCategorySchema,
+  GarmentStatusSchema,
   OutfitRatingSchema,
   OutfitSourceSchema,
   SeasonSchema,
@@ -49,6 +50,7 @@ export const GenerateOutfitsInputSchema = z.object({
   formalityTarget: z.number().int().min(1).max(5).optional(),
   anchorItemIds: z.array(z.string().min(1)).max(3).optional(),
   mode: z.enum(['standard', 'unpaired_rescue']).default('standard'),
+  matchMode: z.enum(['strict', 'flexible']).default('flexible'),
   count: z.number().int().min(1).max(6).default(5),
 });
 export type GenerateOutfitsInput = z.infer<typeof GenerateOutfitsInputSchema>;
@@ -62,8 +64,54 @@ export const CreateOutfitInputSchema = z.object({
   stylistNote: z.string().trim().min(1).max(500),
   colorHarmonyNote: z.string().trim().max(240).optional(),
   isFavorite: z.boolean().default(true),
+  rating: OutfitRatingSchema.default(0),
 });
 export type CreateOutfitInput = z.infer<typeof CreateOutfitInputSchema>;
+
+export const HydratedOutfitItemSchema = z.object({
+  itemId: z.string(),
+  slot: GarmentCategorySchema,
+  name: z.string(),
+  category: GarmentCategorySchema,
+  subCategory: z.string(),
+  primaryColor: z.string(),
+  thumbnailUrl: z.string().optional(),
+  originalUrl: z.string(),
+  status: GarmentStatusSchema,
+});
+export type HydratedOutfitItem = z.infer<typeof HydratedOutfitItemSchema>;
+
+export const GeneratedOutfitResultSchema = GeneratedOutfitDraftSchema.extend({
+  itemSignature: z.string(),
+  weatherContext: z.string().optional(),
+  source: OutfitSourceSchema,
+  hydratedItems: z.array(HydratedOutfitItemSchema),
+});
+export type GeneratedOutfitResult = z.infer<typeof GeneratedOutfitResultSchema>;
+
+export const GenerateOutfitsResponseSchema = z.object({
+  outfits: z.array(GeneratedOutfitResultSchema),
+  modelUsed: z.string(),
+  candidateCount: z.number().int().min(0),
+  droppedCount: z.number().int().min(0),
+  usedFallback: z.boolean().default(false),
+  fallbackReason: z.string().optional(),
+});
+export type GenerateOutfitsResponse = z.infer<
+  typeof GenerateOutfitsResponseSchema
+>;
+
+export const PopulatedOutfitSchema = OutfitSchema.extend({
+  hydratedItems: z.array(HydratedOutfitItemSchema),
+});
+export type PopulatedOutfit = z.infer<typeof PopulatedOutfitSchema>;
+
+export const ListOutfitsQuerySchema = z.object({
+  favoriteOnly: z.coerce.boolean().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type ListOutfitsQuery = z.infer<typeof ListOutfitsQuerySchema>;
 
 export const OutfitFeedbackInputSchema = z.object({
   rating: OutfitRatingSchema,

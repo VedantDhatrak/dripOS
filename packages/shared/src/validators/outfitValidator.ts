@@ -20,6 +20,10 @@ export function computeItemSignature(itemIds: readonly string[]): string {
   return [...new Set(itemIds)].sort().join('|');
 }
 
+export interface OutfitValidationOptions {
+  requireFootwear?: boolean;
+}
+
 /**
  * Validates an AI-generated outfit draft against real wardrobe inventory,
  * slot composition rules, and blocked (saved/disliked) outfit signatures.
@@ -27,8 +31,10 @@ export function computeItemSignature(itemIds: readonly string[]): string {
 export function validateOutfitDraft(
   draft: GeneratedOutfitDraft,
   candidatesById: ReadonlyMap<string, CandidateGarment>,
-  blockedSignatures: ReadonlySet<string> = new Set()
+  blockedSignatures: ReadonlySet<string> = new Set(),
+  options: OutfitValidationOptions = {}
 ): OutfitValidationResult {
+  const requireFootwear = options.requireFootwear ?? true;
   const reasons: string[] = [];
   const seenIds = new Set<string>();
   const slotCounts: Record<GarmentCategory, number> = {
@@ -63,8 +69,10 @@ export function validateOutfitDraft(
     slotCounts[entry.slot] += 1;
   }
 
-  if (slotCounts.footwear !== 1) {
+  if (requireFootwear && slotCounts.footwear !== 1) {
     reasons.push('Outfit must include exactly 1 footwear item');
+  } else if (!requireFootwear && slotCounts.footwear > 1) {
+    reasons.push('Outfit cannot include more than 1 footwear item');
   }
 
   const hasStandardBase =

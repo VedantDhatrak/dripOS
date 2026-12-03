@@ -93,5 +93,25 @@ describe('validateOutfitDraft', () => {
     expect(result.valid).toBe(false);
     expect(result.reasons[0]).toContain('Duplicate or disliked');
   });
+
+  it('allows top + bottom without footwear when requireFootwear is false', () => {
+    const draft: GeneratedOutfitDraft = {
+      name: 'Minimal Closet Fit',
+      occasion: 'Everyday',
+      items: [
+        { itemId: 'top-1', slot: 'top' },
+        { itemId: 'bot-1', slot: 'bottom' },
+      ],
+      stylistNote: 'Clean top + bottom pairing.',
+    };
+
+    const strictResult = validateOutfitDraft(draft, candidates);
+    expect(strictResult.valid).toBe(false);
+
+    const flexibleResult = validateOutfitDraft(draft, candidates, new Set(), {
+      requireFootwear: false,
+    });
+    expect(flexibleResult.valid).toBe(true);
+  });
 });
 
