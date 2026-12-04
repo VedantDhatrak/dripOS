@@ -8,8 +8,11 @@ import { generalApiLimiter } from './middleware/rateLimit';
 import { requestLogger } from './middleware/requestLogger';
 import { getAIProvider } from './modules/ai';
 import type { AIProvider } from './modules/ai/aiProvider';
+import { createInsightsRouter } from './modules/insights/insights.routes';
+import { InsightsService } from './modules/insights/insights.service';
 import { createItemsRouter } from './modules/items/items.routes';
 import { ItemsService } from './modules/items/items.service';
+import type { FetchLike } from './modules/items/urlIngestor';
 import { createMediaRouter } from './modules/media/media.routes';
 import { mongoMediaStore } from './modules/media/mongoMediaStore';
 import type { MediaStore } from './modules/media/storageProvider';
@@ -20,6 +23,7 @@ import { healthRouter } from './routes/health';
 export interface CreateAppOptions {
   mediaStore?: MediaStore;
   aiProvider?: AIProvider;
+  fetchFn?: FetchLike;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -29,6 +33,7 @@ export function createApp(options: CreateAppOptions = {}) {
   const aiProvider = options.aiProvider ?? getAIProvider();
   const itemsService = new ItemsService(mediaStore, aiProvider);
   const outfitsService = new OutfitsService(aiProvider);
+  const insightsService = new InsightsService(aiProvider);
 
   app.use(helmet());
   app.use(
@@ -53,8 +58,9 @@ export function createApp(options: CreateAppOptions = {}) {
   });
 
   apiV1.use('/media', createMediaRouter(mediaStore));
-  apiV1.use('/items', createItemsRouter(itemsService));
+  apiV1.use('/items', createItemsRouter(itemsService, mediaStore, options.fetchFn));
   apiV1.use('/outfits', createOutfitsRouter(outfitsService));
+  apiV1.use('/insights', createInsightsRouter(insightsService));
 
   app.use('/api/v1', apiV1);
 

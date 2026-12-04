@@ -1,12 +1,13 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-export type AppTab = 'closet' | 'stylist' | 'saved';
+export type AppTab = 'closet' | 'stylist' | 'saved' | 'insights';
 
 const TABS: Array<{ id: AppTab; label: string }> = [
   { id: 'closet', label: 'Closet' },
   { id: 'stylist', label: 'Stylist' },
-  { id: 'saved', label: 'Saved Fits' },
+  { id: 'saved', label: 'Saved' },
+  { id: 'insights', label: 'Insights' },
 ];
 
 interface BottomTabBarProps {

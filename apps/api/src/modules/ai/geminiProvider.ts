@@ -1,6 +1,7 @@
 import { GoogleGenAI, Type, type Schema } from '@google/genai';
 import {
   FitSchema,
+  GapAnalysisSuggestionSchema,
   GarmentCategorySchema,
   GeneratedOutfitDraftSchema,
   PatternSchema,
@@ -119,6 +120,49 @@ const OutfitDraftListSchema = z.object({
   outfits: z.array(GeneratedOutfitDraftSchema),
 });
 
+const gapAnalysisResponseSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    suggestions: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          title: {
+            type: Type.STRING,
+            description: 'Specific versatile purchase item, e.g. White Leather Low-Top Sneakers.',
+          },
+          category: {
+            type: Type.STRING,
+            enum: [...GarmentCategorySchema.options],
+          },
+          rationale: {
+            type: Type.STRING,
+            description: 'Why this item unlocks maximum new outfits with existing clothes.',
+          },
+          pairsWithItemIds: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          estimatedNewCombinations: { type: Type.INTEGER },
+        },
+        required: [
+          'title',
+          'category',
+          'rationale',
+          'pairsWithItemIds',
+          'estimatedNewCombinations',
+        ],
+      },
+    },
+  },
+  required: ['suggestions'],
+};
+
+const GapSuggestionListSchema = z.object({
+  suggestions: z.array(GapAnalysisSuggestionSchema).max(5),
+});
+
 export class GeminiProvider implements AIProvider {
   readonly name = 'gemini' as const;
   private readonly client: GoogleGenAI;
@@ -135,31 +179,44 @@ export class GeminiProvider implements AIProvider {
     analysis: VisionGarmentAnalysis;
     modelUsed: string;
   }> {
-    const response = await this.client.models.generateContent({
-      model: this.visionModel,
-      contents: [
-        {
-          text: [
-            'You are an expert fashion archivist for a personal digital wardrobe.',
-            'Analyze the primary clothing or footwear item in this photo and return structured metadata.',
-            'Use one_piece for kurtas, dresses, jumpsuits, or matching co-ord sets.',
-            'Keep formalityLevel as an integer from 1 (gym/lounge) to 5 (formal).',
-          ].join(' '),
-        },
-        {
-          inlineData: {
-            mimeType: image.mimeType,
-            data: image.buffer.toString('base64'),
+    let response;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        response = await this.client.models.generateContent({
+          model: this.visionModel,
+          contents: [
+            {
+              text: [
+                'You are an expert fashion archivist for a personal digital wardrobe.',
+                'Analyze the primary clothing or footwear item in this photo and return structured metadata.',
+                'Use one_piece for kurtas, dresses, jumpsuits, or matching co-ord sets.',
+                'Keep formalityLevel as an integer from 1 (gym/lounge) to 5 (formal).',
+              ].join(' '),
+            },
+            {
+              inlineData: {
+                mimeType: image.mimeType,
+                data: image.buffer.toString('base64'),
+              },
+            },
+          ],
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: garmentAnalysisResponseSchema,
           },
-        },
-      ],
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: garmentAnalysisResponseSchema,
-      },
-    });
+        });
+        break;
+      } catch (err) {
+        const status = (err as { status?: number })?.status;
+        if (attempt === 1 && (status === 503 || status === 429)) {
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        throw err;
+      }
+    }
 
-    if (!response.text) {
+    if (!response?.text) {
       throw new Error('Gemini returned empty response during garment analysis');
     }
 
@@ -235,10 +292,36 @@ export class GeminiProvider implements AIProvider {
     return { outfits: parsed.outfits, modelUsed: this.stylistModel };
   }
 
-  async analyzeWardrobeGaps(_input: {
+  async analyzeWardrobeGaps(input: {
     wardrobe: CompactGarmentContext[];
   }): Promise<{ suggestions: GapAnalysisSuggestion[]; modelUsed: string }> {
-    throw new Error('Gap analysis will be implemented in Phase 3');
+    const response = await this.client.models.generateContent({
+      model: this.stylistModel,
+      contents: [
+        {
+          text: [
+            'You are a strategic personal wardrobe consultant.',
+            'Analyze this existing wardrobe JSON and suggest the top 3 specific items to buy next that unlock the highest number of new outfit combinations.',
+            'For pairsWithItemIds, ONLY cite valid ids from the provided wardrobe JSON.',
+            JSON.stringify({ wardrobe: input.wardrobe }),
+          ].join('\n\n'),
+        },
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: gapAnalysisResponseSchema,
+      },
+    });
+
+    if (!response.text) {
+      throw new Error('Gemini returned empty response during gap analysis');
+    }
+
+    const parsed = GapSuggestionListSchema.parse(JSON.parse(response.text));
+    return {
+      suggestions: parsed.suggestions.slice(0, 3),
+      modelUsed: this.stylistModel,
+    };
   }
 }
 

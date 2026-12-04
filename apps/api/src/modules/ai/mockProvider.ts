@@ -115,9 +115,54 @@ export class MockAIProvider implements AIProvider {
     return { outfits: drafts, modelUsed: 'mock-fallback' };
   }
 
-  async analyzeWardrobeGaps(_input: {
+  async analyzeWardrobeGaps(input: {
     wardrobe: CompactGarmentContext[];
   }): Promise<{ suggestions: GapAnalysisSuggestion[]; modelUsed: string }> {
-    return { suggestions: [], modelUsed: 'mock-fallback' };
+    const allIds = input.wardrobe.slice(0, 4).map((w) => w.id);
+    if (allIds.length === 0) {
+      return { suggestions: [], modelUsed: 'mock-fallback' };
+    }
+
+    const hasShoes = input.wardrobe.some((w) => w.cat === 'footwear');
+    const hasOuterwear = input.wardrobe.some((w) => w.cat === 'outerwear');
+    const suggestions: GapAnalysisSuggestion[] = [];
+
+    if (!hasShoes) {
+      suggestions.push({
+        title: 'Clean White Minimalist Sneakers',
+        category: 'footwear',
+        rationale:
+          'You currently have no footwear logged; a neutral white sneaker pairs with every casual and smart-casual piece you own.',
+        pairsWithItemIds: allIds,
+        estimatedNewCombinations: Math.max(2, input.wardrobe.length),
+      });
+    }
+
+    if (!hasOuterwear) {
+      suggestions.push({
+        title: 'Olive or Charcoal Cotton Overshirt',
+        category: 'outerwear',
+        rationale:
+          'Adds an instant layering dimension over your existing tops and bottoms for cooler evenings.',
+        pairsWithItemIds: allIds,
+        estimatedNewCombinations: Math.max(2, Math.ceil(input.wardrobe.length / 2)),
+      });
+    }
+
+    if (suggestions.length < 3) {
+      suggestions.push({
+        title: 'Tailored Beige Chinos',
+        category: 'bottom',
+        rationale:
+          'Neutral earth-tone trousers bridge casual tees and formal shirts seamlessly.',
+        pairsWithItemIds: allIds,
+        estimatedNewCombinations: Math.max(2, input.wardrobe.length),
+      });
+    }
+
+    return {
+      suggestions: suggestions.slice(0, 3),
+      modelUsed: 'mock-fallback',
+    };
   }
 }

@@ -39,6 +39,7 @@ export interface AddGarmentParams {
   imageUri: string;
   imageWidth?: number;
   sourceType: SourceType;
+  sourceUrl?: string;
   name?: string;
   brand?: string;
 }
@@ -58,7 +59,10 @@ export function useAddGarment() {
       );
       return createClothingItem({
         mediaId: uploaded.mediaId,
-        source: { type: params.sourceType },
+        source: {
+          type: params.sourceType,
+          url: params.sourceUrl?.trim() || undefined,
+        },
         name: params.name?.trim() || undefined,
         brand: params.brand?.trim() || undefined,
       });

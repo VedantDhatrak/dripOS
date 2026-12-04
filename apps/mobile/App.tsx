@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BottomTabBar, type AppTab } from './src/components/BottomTabBar';
 import { ClosetScreen } from './src/screens/ClosetScreen';
+import { InsightsScreen } from './src/screens/InsightsScreen';
 import { SavedOutfitsScreen } from './src/screens/SavedOutfitsScreen';
 import { StylistScreen } from './src/screens/StylistScreen';
 
@@ -28,6 +29,7 @@ export default function App() {
             {activeTab === 'closet' && <ClosetScreen />}
             {activeTab === 'stylist' && <StylistScreen />}
             {activeTab === 'saved' && <SavedOutfitsScreen />}
+            {activeTab === 'insights' && <InsightsScreen />}
           </View>
           <BottomTabBar activeTab={activeTab} onSelect={setActiveTab} />
         </View>

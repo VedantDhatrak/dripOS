@@ -5,12 +5,18 @@ import {
   Alert,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useIngestUrl } from '../hooks/useInsights';
 import { useAddGarment } from '../hooks/useWardrobe';
+import {
+  WebViewProductExtractorModal,
+  type ExtractedWebViewProduct,
+} from './WebViewProductExtractorModal';
 
 interface AddItemSheetProps {
   visible: boolean;
@@ -20,7 +26,79 @@ interface AddItemSheetProps {
 export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
+  const [productUrl, setProductUrl] = useState('');
+  const [savedLinkUrl, setSavedLinkUrl] = useState<string | undefined>(undefined);
+  const [linkFallbackNote, setLinkFallbackNote] = useState<string | undefined>(
+    undefined
+  );
+  const [webViewUrl, setWebViewUrl] = useState<string | null>(null);
+
   const addGarment = useAddGarment();
+  const ingestUrl = useIngestUrl();
+
+  const resetAndClose = () => {
+    setName('');
+    setBrand('');
+    setProductUrl('');
+    setSavedLinkUrl(undefined);
+    setLinkFallbackNote(undefined);
+    setWebViewUrl(null);
+    onClose();
+  };
+
+  const extractFirstUrl = (raw: string): string => {
+    const match = raw.match(/https?:\/\/[^\s"'<>)\]]+/i);
+    return match ? match[0].replace(/[.,!?;:]+$/, '') : raw.trim();
+  };
+
+  const handleImportUrl = async () => {
+    const extracted = extractFirstUrl(productUrl);
+    if (!extracted) return;
+
+    setSavedLinkUrl(undefined);
+    setLinkFallbackNote(undefined);
+
+    try {
+      const res = await ingestUrl.mutateAsync(extracted);
+      if (res.status === 'imported') {
+        resetAndClose();
+        return;
+      }
+
+      if (res.title && !name.trim()) setName(res.title);
+      if (res.brand && !brand.trim()) setBrand(res.brand);
+      setSavedLinkUrl(res.url);
+      setLinkFallbackNote(
+        res.reason ??
+          'Server fetch failed — opening in-app browser fallback, or attach a screenshot below.'
+      );
+      setWebViewUrl(res.url);
+    } catch (err) {
+      Alert.alert(
+        'Link Import Failed',
+        err instanceof Error ? err.message : 'Unable to process link'
+      );
+    }
+  };
+
+  const handleWebViewExtracted = async (extracted: ExtractedWebViewProduct) => {
+    setWebViewUrl(null);
+    try {
+      await addGarment.mutateAsync({
+        imageUri: extracted.imageUri,
+        sourceType: 'url',
+        sourceUrl: extracted.finalUrl,
+        name: name.trim() || extracted.title,
+        brand: brand.trim() || extracted.brand,
+      });
+      resetAndClose();
+    } catch (err) {
+      Alert.alert(
+        'Upload Failed',
+        err instanceof Error ? err.message : 'Unable to save extracted product'
+      );
+    }
+  };
 
   const handlePick = async (source: 'camera' | 'gallery') => {
     try {
@@ -58,14 +136,13 @@ export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
       await addGarment.mutateAsync({
         imageUri: asset.uri,
         imageWidth: asset.width,
-        sourceType: source,
+        sourceType: savedLinkUrl ? 'url' : source,
+        sourceUrl: savedLinkUrl,
         name,
         brand,
       });
 
-      setName('');
-      setBrand('');
-      onClose();
+      resetAndClose();
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Failed to upload garment';
@@ -73,57 +150,124 @@ export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
     }
   };
 
+  const busy = addGarment.isPending || ingestUrl.isPending;
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={resetAndClose}>
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
-          <Text style={styles.title}>Add to DripOS Closet</Text>
-          <Text style={styles.subtitle}>
-            Photo is compressed on-device and auto-tagged by Gemini Vision.
-          </Text>
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <Text style={styles.title}>Add to DripOS Closet</Text>
+            <Text style={styles.subtitle}>
+              Snap a photo, upload from gallery, or import an online product link.
+            </Text>
 
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="Optional custom name (AI fills if blank)"
-            placeholderTextColor="#52525B"
-            style={styles.input}
-          />
-          <TextInput
-            value={brand}
-            onChangeText={setBrand}
-            placeholder="Optional brand (e.g. Zara, Uniqlo)"
-            placeholderTextColor="#52525B"
-            style={styles.input}
-          />
-
-          {addGarment.isPending ? (
-            <View style={styles.uploading}>
-              <ActivityIndicator color="#38BDF8" />
-              <Text style={styles.uploadingText}>Compressing & uploading...</Text>
-            </View>
-          ) : (
-            <View style={styles.buttons}>
+            <View style={styles.urlRow}>
+              <TextInput
+                value={productUrl}
+                onChangeText={(val) => {
+                  setProductUrl(val);
+                  if (linkFallbackNote) setLinkFallbackNote(undefined);
+                }}
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder="Paste shopping URL (optional)"
+                placeholderTextColor="#52525B"
+                style={[styles.input, styles.urlInput]}
+              />
               <Pressable
-                onPress={() => void handlePick('camera')}
-                style={[styles.btn, styles.primaryBtn]}
+                disabled={busy || productUrl.trim().length === 0}
+                onPress={() => void handleImportUrl()}
+                style={styles.urlBtn}
               >
-                <Text style={styles.primaryBtnText}>Take Photo</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handlePick('gallery')}
-                style={[styles.btn, styles.secondaryBtn]}
-              >
-                <Text style={styles.secondaryBtnText}>Choose from Gallery</Text>
+                <Text style={styles.urlBtnText}>Import</Text>
               </Pressable>
             </View>
-          )}
 
-          <Pressable onPress={onClose} style={styles.closeBtn}>
-            <Text style={styles.closeText}>Cancel</Text>
-          </Pressable>
+            {linkFallbackNote ? (
+              <View style={styles.noteBanner}>
+                <Text style={styles.noteText}>{linkFallbackNote}</Text>
+              </View>
+            ) : null}
+
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="Optional custom name (AI fills if blank)"
+              placeholderTextColor="#52525B"
+              style={styles.input}
+            />
+            <TextInput
+              value={brand}
+              onChangeText={setBrand}
+              placeholder="Optional brand (e.g. Zara, Uniqlo)"
+              placeholderTextColor="#52525B"
+              style={styles.input}
+            />
+
+            {busy ? (
+              <View style={styles.uploading}>
+                <ActivityIndicator color="#38BDF8" />
+                <Text style={styles.uploadingText}>
+                  {ingestUrl.isPending
+                    ? 'Fetching product link...'
+                    : 'Compressing & uploading...'}
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.buttons}>
+                <Pressable
+                  onPress={() => void handlePick('gallery')}
+                  style={[
+                    styles.btn,
+                    savedLinkUrl ? styles.primaryBtn : styles.secondaryBtn,
+                  ]}
+                >
+                  <Text
+                    style={
+                      savedLinkUrl
+                        ? styles.primaryBtnText
+                        : styles.secondaryBtnText
+                    }
+                  >
+                    {savedLinkUrl
+                      ? 'Attach Product Screenshot (Gallery)'
+                      : 'Choose from Gallery'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => void handlePick('camera')}
+                  style={[
+                    styles.btn,
+                    savedLinkUrl ? styles.secondaryBtn : styles.primaryBtn,
+                  ]}
+                >
+                  <Text
+                    style={
+                      savedLinkUrl
+                        ? styles.secondaryBtnText
+                        : styles.primaryBtnText
+                    }
+                  >
+                    Take Photo
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+
+            <Pressable onPress={resetAndClose} style={styles.closeBtn}>
+              <Text style={styles.closeText}>Cancel</Text>
+            </Pressable>
+          </ScrollView>
         </View>
       </View>
+
+      <WebViewProductExtractorModal
+        visible={Boolean(webViewUrl)}
+        url={webViewUrl}
+        onExtracted={(data) => void handleWebViewExtracted(data)}
+        onClose={() => setWebViewUrl(null)}
+      />
     </Modal>
   );
 }
@@ -135,6 +279,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
+    maxHeight: '88%',
     backgroundColor: '#141418',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
@@ -152,6 +297,39 @@ const styles = StyleSheet.create({
     color: '#9CA3AF',
     fontSize: 13,
     marginBottom: 16,
+  },
+  urlRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 10,
+  },
+  urlInput: {
+    flex: 1,
+    marginBottom: 0,
+  },
+  urlBtn: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#38BDF8',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+  },
+  urlBtnText: {
+    color: '#38BDF8',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  noteBanner: {
+    backgroundColor: '#1E293B',
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 12,
+  },
+  noteText: {
+    color: '#93C5FD',
+    fontSize: 12,
+    lineHeight: 17,
   },
   input: {
     backgroundColor: '#0B0B0E',
@@ -212,4 +390,3 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
-

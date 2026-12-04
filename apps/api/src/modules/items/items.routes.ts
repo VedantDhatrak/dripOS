@@ -1,16 +1,46 @@
 import { Router } from 'express';
 import {
   CreateClothingItemInputSchema,
+  IngestUrlInputSchema,
   ListItemsQuerySchema,
   UpdateClothingItemInputSchema,
 } from '@dripos/shared';
 import { getOwnerId } from '../../middleware/auth';
 import { aiEndpointLimiter } from '../../middleware/rateLimit';
 import { validateRequest } from '../../middleware/validate';
+import type { MediaStore } from '../media/storageProvider';
 import type { ItemsService } from './items.service';
+import { ingestProductUrl, type FetchLike } from './urlIngestor';
 
-export function createItemsRouter(itemsService: ItemsService): Router {
+export function createItemsRouter(
+  itemsService: ItemsService,
+  mediaStore?: MediaStore,
+  fetchFn?: FetchLike
+): Router {
   const router = Router();
+
+  if (mediaStore) {
+    router.post(
+      '/ingest-url',
+      aiEndpointLimiter,
+      validateRequest({ body: IngestUrlInputSchema }),
+      async (req, res, next) => {
+        try {
+          const ownerId = getOwnerId(req);
+          const result = await ingestProductUrl(
+            ownerId,
+            req.body.url,
+            mediaStore,
+            itemsService,
+            fetchFn
+          );
+          res.status(result.status === 'imported' ? 201 : 200).json(result);
+        } catch (err) {
+          next(err);
+        }
+      }
+    );
+  }
 
   router.post(
     '/',

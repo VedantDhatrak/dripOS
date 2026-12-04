@@ -8,6 +8,7 @@ import {
 import { Image } from 'expo-image';
 import {
   Alert,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -121,6 +122,13 @@ export function TagEditorModal({ item, onClose }: TagEditorModalProps) {
                   Formality {item.tags.formalityLevel}/5 • {item.tags.fit} •{' '}
                   {item.tags.pattern}
                 </Text>
+                {item.source.url ? (
+                  <Pressable onPress={() => void Linking.openURL(item.source.url!)}>
+                    <Text numberOfLines={1} style={styles.sourceLink}>
+                      Link: {item.source.url}
+                    </Text>
+                  </Pressable>
+                ) : null}
                 <Pressable
                   onPress={() =>
                     setStatus(status === 'active' ? 'laundry' : 'active')
@@ -262,6 +270,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     textTransform: 'capitalize',
     marginTop: 4,
+  },
+  sourceLink: {
+    color: '#38BDF8',
+    fontSize: 11,
+    marginTop: 4,
+    textDecorationLine: 'underline',
   },
   statusToggle: {
     marginTop: 8,

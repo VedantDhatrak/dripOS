@@ -1,16 +1,19 @@
 import { File, UploadType } from 'expo-file-system';
 import type {
+  ClosetStats,
   ClothingItem,
   CreateClothingItemInput,
   CreateOutfitInput,
   GenerateOutfitsInput,
   GenerateOutfitsResponse,
+  IngestUrlResult,
   ListItemsQuery,
   ListOutfitsQuery,
   OutfitRating,
   PopulatedOutfit,
   UpdateClothingItemInput,
   UploadMediaResponse,
+  WardrobeGapReport,
 } from '@dripos/shared';
 import { getApiSettings } from '../config/apiConfig';
 
@@ -236,5 +239,30 @@ export async function deleteOutfit(id: string): Promise<void> {
   return requestJson<void>(`/api/v1/outfits/${id}`, {
     method: 'DELETE',
   });
+}
+
+export async function ingestProductUrl(url: string): Promise<IngestUrlResult> {
+  return requestJson<IngestUrlResult>('/api/v1/items/ingest-url', {
+    method: 'POST',
+    body: JSON.stringify({ url }),
+  });
+}
+
+export async function getClosetStats(): Promise<ClosetStats> {
+  const data = await requestJson<{ stats: ClosetStats }>('/api/v1/insights/stats');
+  return data.stats;
+}
+
+export interface GapAnalysisResponse {
+  report: WardrobeGapReport;
+  cached: boolean;
+  modelUsed: string;
+}
+
+export async function getGapAnalysis(
+  refresh: boolean = false
+): Promise<GapAnalysisResponse> {
+  const qs = refresh ? '?refresh=true' : '';
+  return requestJson<GapAnalysisResponse>(`/api/v1/insights/gap-analysis${qs}`);
 }
 
