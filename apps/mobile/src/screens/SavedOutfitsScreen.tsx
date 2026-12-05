@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -15,8 +14,13 @@ import {
   useSavedOutfits,
   useWearOutfit,
 } from '../hooks/useOutfits';
+import type { GlobalPalette } from '../theme/palette';
+import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
 
 export function SavedOutfitsScreen() {
+  const { palette } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { data, isLoading, isRefetching, refetch } = useSavedOutfits();
   const wearMutation = useWearOutfit();
   const rateMutation = useRateOutfit();
@@ -58,7 +62,7 @@ export function SavedOutfitsScreen() {
 
       {isLoading ? (
         <View style={styles.centered}>
-          <ActivityIndicator color="#38BDF8" size="large" />
+          <ActivityIndicator color={palette.secondaryLight} size="large" />
         </View>
       ) : (
         <FlatList
@@ -105,10 +109,10 @@ export function SavedOutfitsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0A0A0D',
+    backgroundColor: 'transparent',
   },
   header: {
     paddingHorizontal: 16,
@@ -116,12 +120,13 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   title: {
-    color: '#FFFFFF',
+    ...t.display,
+    color: p.textPrimary,
     fontSize: 24,
-    fontWeight: '800',
   },
   subtitle: {
-    color: '#9CA3AF',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 13,
     marginTop: 2,
   },
@@ -131,21 +136,22 @@ const styles = StyleSheet.create({
   },
   centered: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     padding: 32,
     marginTop: 40,
   },
   emptyTitle: {
-    color: '#FFFFFF',
+    ...t.heading,
+    color: p.textPrimary,
     fontSize: 17,
-    fontWeight: '700',
     marginBottom: 6,
   },
   emptySubtitle: {
-    color: '#9CA3AF',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 13,
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
 });
 

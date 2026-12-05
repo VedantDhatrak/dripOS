@@ -1,5 +1,9 @@
 import type { GapAnalysisSuggestion } from '@dripos/shared';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import type { GlobalPalette } from '../theme/palette';
+import { useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
+import { GlassView } from './GlassView';
 
 interface GapSuggestionCardProps {
   suggestion: GapAnalysisSuggestion;
@@ -10,8 +14,10 @@ export function GapSuggestionCard({
   suggestion,
   index,
 }: GapSuggestionCardProps) {
+  const styles = useThemedStyles(createStyles);
+
   return (
-    <View style={styles.card}>
+    <GlassView variant="card" style={styles.card}>
       <View style={styles.topRow}>
         <Text style={styles.rank}>#{index + 1}</Text>
         <View style={styles.categoryBadge}>
@@ -28,64 +34,65 @@ export function GapSuggestionCard({
 
       <Text style={styles.title}>{suggestion.title}</Text>
       <Text style={styles.rationale}>{suggestion.rationale}</Text>
-    </View>
+    </GlassView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   card: {
-    backgroundColor: '#141418',
     borderRadius: 14,
     padding: 15,
     marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#25252E',
   },
   topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 8,
     marginBottom: 8,
   },
   rank: {
-    color: '#38BDF8',
+    ...t.button,
+    color: p.secondaryLight,
     fontSize: 13,
-    fontWeight: '800',
   },
   categoryBadge: {
-    backgroundColor: '#1E1E26',
+    backgroundColor: p.glassElevated,
+    borderWidth: 1,
+    borderColor: p.glassBorder,
     paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: 999,
   },
   categoryText: {
-    color: '#D4D4D8',
+    ...t.label,
+    color: p.textPrimary,
     fontSize: 11,
-    fontWeight: '600',
-    textTransform: 'capitalize',
+    textTransform: 'capitalize' as const,
   },
   comboBadge: {
-    marginLeft: 'auto',
-    backgroundColor: '#14532D',
+    marginLeft: 'auto' as const,
+    backgroundColor: p.successSoft,
+    borderWidth: 1,
+    borderColor: p.successBorder,
     paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: 999,
   },
   comboText: {
-    color: '#86EFAC',
+    ...t.button,
+    color: p.success,
     fontSize: 11,
-    fontWeight: '700',
   },
   title: {
-    color: '#FFFFFF',
+    ...t.heading,
+    color: p.textPrimary,
     fontSize: 16,
-    fontWeight: '700',
     marginBottom: 4,
   },
   rationale: {
-    color: '#A1A1AA',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 13,
     lineHeight: 18,
   },
 });
-

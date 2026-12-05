@@ -6,13 +6,16 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useIngestUrl } from '../hooks/useInsights';
 import { useAddGarment } from '../hooks/useWardrobe';
+import type { GlobalPalette } from '../theme/palette';
+import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
+import { GlassView } from './GlassView';
 import {
   WebViewProductExtractorModal,
   type ExtractedWebViewProduct,
@@ -24,6 +27,8 @@ interface AddItemSheetProps {
 }
 
 export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
+  const { palette } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
   const [productUrl, setProductUrl] = useState('');
@@ -155,7 +160,7 @@ export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={resetAndClose}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <GlassView variant="elevated" blur style={styles.sheet}>
           <ScrollView showsVerticalScrollIndicator={false}>
             <Text style={styles.title}>Add to DripOS Closet</Text>
             <Text style={styles.subtitle}>
@@ -172,7 +177,7 @@ export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
                 autoCapitalize="none"
                 autoCorrect={false}
                 placeholder="Paste shopping URL (optional)"
-                placeholderTextColor="#52525B"
+                placeholderTextColor={palette.textMuted}
                 style={[styles.input, styles.urlInput]}
               />
               <Pressable
@@ -194,20 +199,20 @@ export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
               value={name}
               onChangeText={setName}
               placeholder="Optional custom name (AI fills if blank)"
-              placeholderTextColor="#52525B"
+              placeholderTextColor={palette.textMuted}
               style={styles.input}
             />
             <TextInput
               value={brand}
               onChangeText={setBrand}
               placeholder="Optional brand (e.g. Zara, Uniqlo)"
-              placeholderTextColor="#52525B"
+              placeholderTextColor={palette.textMuted}
               style={styles.input}
             />
 
             {busy ? (
               <View style={styles.uploading}>
-                <ActivityIndicator color="#38BDF8" />
+                <ActivityIndicator color={palette.secondaryLight} />
                 <Text style={styles.uploadingText}>
                   {ingestUrl.isPending
                     ? 'Fetching product link...'
@@ -259,7 +264,7 @@ export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
               <Text style={styles.closeText}>Cancel</Text>
             </Pressable>
           </ScrollView>
-        </View>
+        </GlassView>
       </View>
 
       <WebViewProductExtractorModal
@@ -272,34 +277,33 @@ export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.72)',
-    justifyContent: 'flex-end',
+    backgroundColor: p.backdrop,
+    justifyContent: 'flex-end' as const,
   },
   sheet: {
-    maxHeight: '88%',
-    backgroundColor: '#141418',
+    maxHeight: '88%' as const,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 22,
-    borderTopWidth: 1,
-    borderColor: '#27272F',
+    borderBottomWidth: 0,
   },
   title: {
-    color: '#FFFFFF',
+    ...t.heading,
+    color: p.textPrimary,
     fontSize: 20,
-    fontWeight: '700',
     marginBottom: 4,
   },
   subtitle: {
-    color: '#9CA3AF',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 13,
     marginBottom: 16,
   },
   urlRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 8,
     marginBottom: 10,
   },
@@ -308,34 +312,38 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   urlBtn: {
-    backgroundColor: '#1E293B',
+    backgroundColor: p.secondarySoft,
     borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderColor: p.secondaryBorder,
     borderRadius: 10,
     paddingHorizontal: 14,
-    justifyContent: 'center',
+    justifyContent: 'center' as const,
   },
   urlBtnText: {
-    color: '#38BDF8',
-    fontWeight: '700',
+    ...t.button,
+    color: p.secondaryLight,
     fontSize: 13,
   },
   noteBanner: {
-    backgroundColor: '#1E293B',
+    backgroundColor: p.secondarySoft,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
     borderRadius: 10,
     padding: 10,
     marginBottom: 12,
   },
   noteText: {
-    color: '#93C5FD',
+    ...t.body,
+    color: p.secondaryLight,
     fontSize: 12,
     lineHeight: 17,
   },
   input: {
-    backgroundColor: '#0B0B0E',
-    color: '#FFFFFF',
+    ...t.body,
+    backgroundColor: p.primary,
+    color: p.textPrimary,
     borderWidth: 1,
-    borderColor: '#27272F',
+    borderColor: p.glassBorder,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -343,15 +351,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   uploading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 10,
     paddingVertical: 18,
   },
   uploadingText: {
-    color: '#38BDF8',
-    fontWeight: '600',
+    ...t.label,
+    color: p.secondaryLight,
   },
   buttons: {
     gap: 10,
@@ -360,33 +368,35 @@ const styles = StyleSheet.create({
   btn: {
     paddingVertical: 14,
     borderRadius: 12,
-    alignItems: 'center',
+    alignItems: 'center' as const,
   },
   primaryBtn: {
-    backgroundColor: '#38BDF8',
+    backgroundColor: p.secondary,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
   },
   primaryBtnText: {
-    color: '#09090B',
-    fontWeight: '700',
+    ...t.button,
+    color: p.onSecondary,
     fontSize: 15,
   },
   secondaryBtn: {
-    backgroundColor: '#1E1E26',
+    backgroundColor: p.glassElevated,
     borderWidth: 1,
-    borderColor: '#32323E',
+    borderColor: p.glassBorderStrong,
   },
   secondaryBtnText: {
-    color: '#F4F4F5',
-    fontWeight: '600',
+    ...t.label,
+    color: p.textPrimary,
     fontSize: 15,
   },
   closeBtn: {
-    alignItems: 'center',
+    alignItems: 'center' as const,
     paddingVertical: 14,
     marginTop: 4,
   },
   closeText: {
-    color: '#9CA3AF',
-    fontWeight: '600',
+    ...t.label,
+    color: p.textSecondary,
   },
 });

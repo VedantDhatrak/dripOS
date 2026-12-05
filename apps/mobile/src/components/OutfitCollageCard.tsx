@@ -1,7 +1,11 @@
 import type { HydratedOutfitItem } from '@dripos/shared';
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { getMediaSource } from '../lib/apiClient';
+import type { GlobalPalette } from '../theme/palette';
+import { useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
+import { GlassView } from './GlassView';
 
 interface CollageTileProps {
   item: HydratedOutfitItem;
@@ -9,6 +13,7 @@ interface CollageTileProps {
 }
 
 function CollageTile({ item, size = 'large' }: CollageTileProps) {
+  const styles = useThemedStyles(createStyles);
   const imagePath = item.thumbnailUrl ?? item.originalUrl;
   return (
     <View style={[styles.tile, size === 'small' && styles.tileSmall]}>
@@ -63,6 +68,7 @@ export function OutfitCollageCard({
   onDelete,
   busy,
 }: OutfitCollageCardProps) {
+  const styles = useThemedStyles(createStyles);
   const upperSlots = hydratedItems.filter((i) =>
     ['outerwear', 'top', 'one_piece'].includes(i.slot)
   );
@@ -71,7 +77,7 @@ export function OutfitCollageCard({
   );
 
   return (
-    <View style={styles.card}>
+    <GlassView variant="card" style={styles.card}>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.title}>{name}</Text>
@@ -159,23 +165,20 @@ export function OutfitCollageCard({
           </Pressable>
         )}
       </View>
-    </View>
+    </GlassView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   card: {
-    backgroundColor: '#141418',
     borderRadius: 16,
     padding: 16,
     marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#25252E',
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'flex-start' as const,
     marginBottom: 12,
     gap: 8,
   },
@@ -183,131 +186,140 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    color: '#FFFFFF',
+    ...t.heading,
+    color: p.textPrimary,
     fontSize: 17,
-    fontWeight: '700',
   },
   occasion: {
-    color: '#38BDF8',
+    ...t.label,
+    color: p.secondaryLight,
     fontSize: 12,
-    fontWeight: '600',
     marginTop: 2,
   },
   wornBadge: {
-    backgroundColor: '#1E293B',
+    backgroundColor: p.secondarySoft,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
   wornText: {
-    color: '#93C5FD',
+    ...t.button,
+    color: p.secondaryLight,
     fontSize: 11,
-    fontWeight: '700',
   },
   collage: {
     gap: 8,
     marginBottom: 12,
   },
   row: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 8,
   },
   tile: {
     flex: 1,
     height: 150,
     borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: '#1C1C23',
+    overflow: 'hidden' as const,
+    backgroundColor: p.primaryElevated,
+    borderWidth: 1,
+    borderColor: p.glassBorder,
   },
   tileSmall: {
     height: 118,
   },
   tileImage: {
-    width: '100%',
-    height: '100%',
+    width: '100%' as const,
+    height: '100%' as const,
   },
   tileOverlay: {
-    position: 'absolute',
+    position: 'absolute' as const,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(9, 9, 11, 0.78)',
+    backgroundColor: p.backdrop,
     paddingHorizontal: 8,
     paddingVertical: 5,
   },
   tileSlot: {
-    color: '#38BDF8',
+    ...t.button,
+    color: p.secondaryLight,
     fontSize: 10,
-    fontWeight: '700',
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
   },
   tileName: {
-    color: '#F4F4F5',
+    ...t.label,
+    color: p.textPrimary,
     fontSize: 12,
-    fontWeight: '600',
   },
   note: {
-    color: '#E4E4E7',
+    ...t.body,
+    color: p.textPrimary,
     fontSize: 13,
     lineHeight: 19,
   },
   colorNote: {
-    color: '#9CA3AF',
+    ...t.bodyMedium,
+    color: p.textSecondary,
     fontSize: 12,
     marginTop: 4,
   },
   actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 8,
     marginTop: 14,
   },
   primaryBtn: {
-    backgroundColor: '#38BDF8',
+    backgroundColor: p.secondary,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 10,
   },
   savedBtn: {
-    backgroundColor: '#1E3A5F',
+    backgroundColor: p.secondarySoft,
+    borderColor: p.secondaryBorder,
   },
   primaryText: {
-    color: '#09090B',
-    fontWeight: '700',
+    ...t.button,
+    color: p.onSecondary,
     fontSize: 13,
   },
   iconBtn: {
-    backgroundColor: '#1E1E26',
+    backgroundColor: p.glassElevated,
     borderWidth: 1,
-    borderColor: '#30303B',
+    borderColor: p.glassBorder,
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 10,
   },
   likedBtn: {
-    borderColor: '#22C55E',
-    backgroundColor: '#14532D',
+    borderColor: p.successBorder,
+    backgroundColor: p.successSoft,
   },
   dislikedBtn: {
-    borderColor: '#EF4444',
-    backgroundColor: '#7F1D1D',
+    borderColor: p.dangerBorder,
+    backgroundColor: p.dangerSoft,
   },
   iconText: {
-    color: '#F4F4F5',
+    ...t.label,
+    color: p.textPrimary,
     fontSize: 13,
-    fontWeight: '600',
   },
   deleteBtn: {
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#EF4444',
+    borderColor: p.dangerBorder,
+    backgroundColor: p.dangerSoft,
   },
   deleteText: {
-    color: '#FCA5A5',
+    ...t.label,
+    color: p.danger,
     fontSize: 13,
-    fontWeight: '600',
   },
 });
-

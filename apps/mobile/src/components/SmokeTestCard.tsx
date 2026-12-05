@@ -1,4 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import type { GlobalPalette } from '../theme/palette';
+import { useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
+import { GlassView } from './GlassView';
 
 interface SmokeTestCardProps {
   sdkTarget: string;
@@ -6,59 +10,58 @@ interface SmokeTestCardProps {
 }
 
 export function SmokeTestCard({ sdkTarget, statusLabel }: SmokeTestCardProps) {
+  const styles = useThemedStyles(createStyles);
+
   return (
-    <View style={styles.card}>
+    <GlassView variant="card" style={styles.card}>
       <Text style={styles.eyebrow}>DRIPOS • PHASE 0 SMOKE TEST</Text>
       <Text style={styles.title}>DripOS Ready</Text>
       <Text style={styles.subtitle}>Target: {sdkTarget}</Text>
       <View style={styles.badge}>
         <Text style={styles.badgeText}>{statusLabel}</Text>
       </View>
-    </View>
+    </GlassView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   card: {
-    width: '100%',
+    width: '100%' as const,
     maxWidth: 340,
     padding: 24,
     borderRadius: 16,
-    backgroundColor: '#141417',
-    borderWidth: 1,
-    borderColor: '#27272D',
   },
   eyebrow: {
-    color: '#9CA3AF',
+    ...t.label,
+    color: p.textSecondary,
     fontSize: 11,
-    fontWeight: '700',
     letterSpacing: 1.2,
     marginBottom: 8,
   },
   title: {
-    color: '#FFFFFF',
+    ...t.display,
+    color: p.textPrimary,
     fontSize: 26,
-    fontWeight: '700',
     marginBottom: 6,
   },
   subtitle: {
-    color: '#D1D5DB',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 14,
     marginBottom: 16,
   },
   badge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#1E293B',
+    alignSelf: 'flex-start' as const,
+    backgroundColor: p.secondarySoft,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderColor: p.secondaryBorder,
   },
   badgeText: {
-    color: '#38BDF8',
+    ...t.label,
+    color: p.secondaryLight,
     fontSize: 12,
-    fontWeight: '600',
   },
 });
-

@@ -1,5 +1,8 @@
 import type { GarmentCategory } from '@dripos/shared';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, Text } from 'react-native';
+import type { GlobalPalette } from '../theme/palette';
+import { useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
 
 export type ClosetFilter = 'all' | 'laundry' | GarmentCategory;
 
@@ -23,6 +26,8 @@ export function CategoryFilterBar({
   selected,
   onSelect,
 }: CategoryFilterBarProps) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <ScrollView
       horizontal
@@ -48,7 +53,7 @@ export function CategoryFilterBar({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   container: {
     flexGrow: 0,
     marginBottom: 12,
@@ -61,21 +66,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: '#17171C',
+    backgroundColor: p.glassSurface,
     borderWidth: 1,
-    borderColor: '#27272F',
+    borderColor: p.glassBorder,
   },
   chipActive: {
-    backgroundColor: '#38BDF8',
-    borderColor: '#38BDF8',
+    backgroundColor: p.secondary,
+    borderColor: p.secondaryBorder,
   },
   label: {
-    color: '#A1A1AA',
+    ...t.label,
+    color: p.textSecondary,
     fontSize: 13,
-    fontWeight: '600',
   },
   labelActive: {
-    color: '#09090B',
+    ...t.button,
+    color: p.onSecondary,
   },
 });
-

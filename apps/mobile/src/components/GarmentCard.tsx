@@ -1,7 +1,10 @@
 import type { ClothingItem } from '@dripos/shared';
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { getMediaSource } from '../lib/apiClient';
+import type { GlobalPalette } from '../theme/palette';
+import { useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
 
 interface GarmentCardProps {
   item: ClothingItem;
@@ -9,6 +12,7 @@ interface GarmentCardProps {
 }
 
 export function GarmentCard({ item, onPress }: GarmentCardProps) {
+  const styles = useThemedStyles(createStyles);
   const imagePath = item.media.thumbnailUrl ?? item.media.originalUrl;
   const isProcessing = item.ingestion.state === 'processing';
   const isFailed = item.ingestion.state === 'failed';
@@ -52,60 +56,64 @@ export function GarmentCard({ item, onPress }: GarmentCardProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   card: {
     flex: 1,
     margin: 6,
     borderRadius: 14,
-    backgroundColor: '#141418',
+    backgroundColor: p.glassSurface,
     borderWidth: 1,
-    borderColor: '#24242C',
-    overflow: 'hidden',
+    borderColor: p.glassBorder,
+    overflow: 'hidden' as const,
   },
   imageWrapper: {
-    width: '100%',
+    width: '100%' as const,
     aspectRatio: 0.9,
-    backgroundColor: '#1C1C22',
+    backgroundColor: p.primaryElevated,
   },
   image: {
-    width: '100%',
-    height: '100%',
+    width: '100%' as const,
+    height: '100%' as const,
   },
   badge: {
-    position: 'absolute',
+    position: 'absolute' as const,
     top: 8,
     left: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
+    borderWidth: 1,
   },
   processingBadge: {
-    backgroundColor: 'rgba(14, 165, 233, 0.92)',
+    backgroundColor: p.secondary,
+    borderColor: p.secondaryBorder,
   },
   failedBadge: {
-    backgroundColor: 'rgba(239, 68, 68, 0.92)',
+    backgroundColor: p.danger,
+    borderColor: p.dangerBorder,
   },
   laundryBadge: {
-    backgroundColor: 'rgba(245, 158, 11, 0.92)',
+    backgroundColor: p.warning,
+    borderColor: p.warningBorder,
   },
   badgeText: {
-    color: '#FFFFFF',
+    ...t.button,
+    color: p.white,
     fontSize: 10,
-    fontWeight: '700',
   },
   body: {
     padding: 10,
   },
   name: {
-    color: '#F4F4F5',
+    ...t.label,
+    color: p.textPrimary,
     fontSize: 14,
-    fontWeight: '600',
     marginBottom: 2,
   },
   meta: {
-    color: '#9CA3AF',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 12,
-    textTransform: 'capitalize',
+    textTransform: 'capitalize' as const,
   },
 });
-

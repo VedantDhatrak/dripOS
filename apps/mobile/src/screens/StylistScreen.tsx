@@ -9,7 +9,6 @@ import {
   Alert,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -18,6 +17,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AnchorPickerModal } from '../components/AnchorPickerModal';
 import { OutfitCollageCard } from '../components/OutfitCollageCard';
 import { useGenerateOutfits, useSaveOutfit } from '../hooks/useOutfits';
+import type { GlobalPalette } from '../theme/palette';
+import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
 
 const OCCASION_PRESETS = [
   'Anything / Everyday',
@@ -51,6 +53,8 @@ const VIBE_OPTIONS: Array<{ value: StyleVibe | undefined; label: string }> = [
 ];
 
 export function StylistScreen() {
+  const { palette } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [occasion, setOccasion] = useState('Anything / Everyday');
   const [weather, setWeather] = useState<Season | undefined>(undefined);
   const [vibe, setVibe] = useState<StyleVibe | undefined>(undefined);
@@ -147,7 +151,7 @@ export function StylistScreen() {
           value={occasion}
           onChangeText={setOccasion}
           placeholder="Occasion (e.g. Anything, Rainy Friday, Date)"
-          placeholderTextColor="#52525B"
+          placeholderTextColor={palette.textMuted}
           style={styles.input}
         />
 
@@ -240,7 +244,7 @@ export function StylistScreen() {
             style={styles.generateBtn}
           >
             {generateMutation.isPending ? (
-              <ActivityIndicator color="#09090B" />
+              <ActivityIndicator color={palette.onSecondary} />
             ) : (
               <Text style={styles.generateText}>Generate Outfits</Text>
             )}
@@ -279,34 +283,36 @@ export function StylistScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0A0A0D',
+    backgroundColor: 'transparent',
   },
   content: {
     padding: 16,
     paddingBottom: 32,
   },
   title: {
-    color: '#FFFFFF',
+    ...t.display,
+    color: p.textPrimary,
     fontSize: 24,
-    fontWeight: '800',
   },
   subtitle: {
-    color: '#9CA3AF',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 13,
     marginTop: 2,
     marginBottom: 14,
   },
   input: {
-    backgroundColor: '#141418',
+    ...t.body,
+    backgroundColor: p.glassSurface,
     borderWidth: 1,
-    borderColor: '#24242C',
+    borderColor: p.glassBorder,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    color: '#FFFFFF',
+    color: p.textPrimary,
     fontSize: 14,
     marginBottom: 10,
   },
@@ -318,26 +324,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: '#17171C',
+    backgroundColor: p.glassSurface,
     borderWidth: 1,
-    borderColor: '#27272F',
+    borderColor: p.glassBorder,
     marginRight: 8,
   },
   chipActive: {
-    backgroundColor: '#38BDF8',
-    borderColor: '#38BDF8',
+    backgroundColor: p.secondary,
+    borderColor: p.secondaryBorder,
   },
   chipText: {
-    color: '#A1A1AA',
+    ...t.label,
+    color: p.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
   },
   chipTextActive: {
-    color: '#09090B',
-    fontWeight: '700',
+    ...t.button,
+    color: p.onSecondary,
   },
   modeRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 8,
     marginBottom: 12,
   },
@@ -345,26 +351,26 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 9,
     borderRadius: 10,
-    backgroundColor: '#141418',
+    backgroundColor: p.glassSurface,
     borderWidth: 1,
-    borderColor: '#27272F',
-    alignItems: 'center',
+    borderColor: p.glassBorder,
+    alignItems: 'center' as const,
   },
   modeChipActive: {
-    borderColor: '#38BDF8',
-    backgroundColor: '#172536',
+    borderColor: p.secondaryBorder,
+    backgroundColor: p.secondarySoft,
   },
   modeText: {
-    color: '#9CA3AF',
+    ...t.label,
+    color: p.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
   },
   modeTextActive: {
-    color: '#38BDF8',
-    fontWeight: '700',
+    ...t.button,
+    color: p.secondaryLight,
   },
   ctaRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 10,
     marginTop: 2,
     marginBottom: 14,
@@ -373,40 +379,43 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 13,
     borderRadius: 12,
-    backgroundColor: '#17171C',
+    backgroundColor: p.glassElevated,
     borderWidth: 1,
-    borderColor: '#2E2E38',
-    justifyContent: 'center',
+    borderColor: p.glassBorderStrong,
+    justifyContent: 'center' as const,
   },
   anchorText: {
-    color: '#E4E4E7',
+    ...t.label,
+    color: p.textPrimary,
     fontSize: 13,
-    fontWeight: '600',
   },
   generateBtn: {
     flex: 1,
-    backgroundColor: '#38BDF8',
+    backgroundColor: p.secondary,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
     paddingVertical: 13,
     borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   generateText: {
-    color: '#09090B',
+    ...t.button,
+    color: p.onSecondary,
     fontSize: 15,
-    fontWeight: '800',
   },
   fallbackBanner: {
-    backgroundColor: '#1E293B',
+    backgroundColor: p.secondarySoft,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: p.secondaryBorder,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
     marginBottom: 14,
   },
   fallbackText: {
-    color: '#93C5FD',
+    ...t.body,
+    color: p.secondaryLight,
     fontSize: 12,
     lineHeight: 17,
   },

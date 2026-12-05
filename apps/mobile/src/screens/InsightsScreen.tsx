@@ -7,12 +7,12 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GapSuggestionCard } from '../components/GapSuggestionCard';
+import { GlassView } from '../components/GlassView';
 import { OutfitCollageCard } from '../components/OutfitCollageCard';
 import {
   useClosetStats,
@@ -21,8 +21,13 @@ import {
 } from '../hooks/useInsights';
 import { useGenerateOutfits, useSaveOutfit } from '../hooks/useOutfits';
 import { getMediaSource } from '../lib/apiClient';
+import type { GlobalPalette } from '../theme/palette';
+import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
 
 export function InsightsScreen() {
+  const { palette } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const {
     data: stats,
     isLoading: statsLoading,
@@ -99,7 +104,7 @@ export function InsightsScreen() {
               void refetchStats();
               void refetchGaps();
             }}
-            tintColor="#38BDF8"
+            tintColor={palette.secondaryLight}
           />
         }
       >
@@ -109,25 +114,25 @@ export function InsightsScreen() {
         </Text>
 
         {statsLoading ? (
-          <ActivityIndicator color="#38BDF8" style={styles.loader} />
+          <ActivityIndicator color={palette.secondaryLight} style={styles.loader} />
         ) : stats ? (
           <View style={styles.statsGrid}>
-            <View style={styles.statBox}>
+            <GlassView variant="card" style={styles.statBox}>
               <Text style={styles.statNum}>{stats.totalActive}</Text>
               <Text style={styles.statLabel}>Active</Text>
-            </View>
-            <View style={styles.statBox}>
+            </GlassView>
+            <GlassView variant="card" style={styles.statBox}>
               <Text style={styles.statNum}>{stats.unpairedCount}</Text>
               <Text style={styles.statLabel}>Unpaired</Text>
-            </View>
-            <View style={styles.statBox}>
+            </GlassView>
+            <GlassView variant="card" style={styles.statBox}>
               <Text style={styles.statNum}>{stats.totalSavedOutfits}</Text>
               <Text style={styles.statLabel}>Saved Fits</Text>
-            </View>
-            <View style={styles.statBox}>
+            </GlassView>
+            <GlassView variant="card" style={styles.statBox}>
               <Text style={styles.statNum}>{stats.utilizationPercent}%</Text>
               <Text style={styles.statLabel}>Utilized</Text>
-            </View>
+            </GlassView>
           </View>
         ) : null}
 
@@ -204,7 +209,7 @@ export function InsightsScreen() {
         </View>
 
         {gapLoading ? (
-          <ActivityIndicator color="#38BDF8" style={styles.loader} />
+          <ActivityIndicator color={palette.secondaryLight} style={styles.loader} />
         ) : gapError ? (
           <Text style={styles.muted}>
             {gapError instanceof Error
@@ -227,22 +232,23 @@ export function InsightsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0A0A0D',
+    backgroundColor: 'transparent',
   },
   content: {
     padding: 16,
     paddingBottom: 32,
   },
   title: {
-    color: '#FFFFFF',
+    ...t.display,
+    color: p.textPrimary,
     fontSize: 24,
-    fontWeight: '800',
   },
   subtitle: {
-    color: '#9CA3AF',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 13,
     marginTop: 2,
     marginBottom: 16,
@@ -251,57 +257,57 @@ const styles = StyleSheet.create({
     marginVertical: 18,
   },
   statsGrid: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 8,
     marginBottom: 22,
   },
   statBox: {
     flex: 1,
-    backgroundColor: '#141418',
-    borderWidth: 1,
-    borderColor: '#25252E',
     borderRadius: 12,
     paddingVertical: 12,
-    alignItems: 'center',
+    alignItems: 'center' as const,
   },
   statNum: {
-    color: '#38BDF8',
+    ...t.heading,
+    color: p.secondaryLight,
     fontSize: 19,
-    fontWeight: '800',
   },
   statLabel: {
-    color: '#9CA3AF',
+    ...t.label,
+    color: p.textSecondary,
     fontSize: 11,
     marginTop: 2,
-    fontWeight: '600',
   },
   sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
     marginTop: 6,
     marginBottom: 12,
   },
   sectionTitle: {
-    color: '#FFFFFF',
+    ...t.heading,
+    color: p.textPrimary,
     fontSize: 17,
-    fontWeight: '700',
   },
   cacheHint: {
-    color: '#71717A',
+    ...t.body,
+    color: p.textMuted,
     fontSize: 11,
     marginTop: 2,
   },
   actionChip: {
-    backgroundColor: '#38BDF8',
+    backgroundColor: p.secondary,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
   },
   actionChipText: {
-    color: '#09090B',
+    ...t.button,
+    color: p.onSecondary,
     fontSize: 12,
-    fontWeight: '700',
   },
   lonelyRow: {
     flexGrow: 0,
@@ -315,16 +321,19 @@ const styles = StyleSheet.create({
     width: 92,
     height: 98,
     borderRadius: 12,
-    backgroundColor: '#1C1C22',
+    backgroundColor: p.glassSurface,
+    borderWidth: 1,
+    borderColor: p.glassBorder,
     marginBottom: 5,
   },
   lonelyName: {
-    color: '#D4D4D8',
+    ...t.label,
+    color: p.textPrimary,
     fontSize: 11,
-    fontWeight: '600',
   },
   muted: {
-    color: '#9CA3AF',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 13,
     marginBottom: 16,
   },

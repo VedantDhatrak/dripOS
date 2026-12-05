@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { getApiSettings, updateApiSettings } from '../config/apiConfig';
+import type { GlobalPalette } from '../theme/palette';
+import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
+import { GlassView } from './GlassView';
 
 interface ApiSettingsModalProps {
   visible: boolean;
@@ -20,6 +17,8 @@ export function ApiSettingsModal({
   onClose,
   onSaved,
 }: ApiSettingsModalProps) {
+  const { palette } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [baseUrl, setBaseUrl] = useState('');
   const [token, setToken] = useState('');
 
@@ -40,7 +39,7 @@ export function ApiSettingsModal({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <GlassView variant="elevated" blur style={styles.sheet}>
           <Text style={styles.title}>API Connection</Text>
           <Text style={styles.hint}>
             Points to your local DripOS Express server (default port 4000).
@@ -53,7 +52,7 @@ export function ApiSettingsModal({
             autoCapitalize="none"
             autoCorrect={false}
             placeholder="http://192.168.x.x:4000"
-            placeholderTextColor="#52525B"
+            placeholderTextColor={palette.textMuted}
             style={styles.input}
           />
 
@@ -65,7 +64,7 @@ export function ApiSettingsModal({
             autoCorrect={false}
             secureTextEntry
             placeholder="API_SECRET_TOKEN"
-            placeholderTextColor="#52525B"
+            placeholderTextColor={palette.textMuted}
             style={styles.input}
           />
 
@@ -77,48 +76,47 @@ export function ApiSettingsModal({
               <Text style={styles.saveText}>Save & Reconnect</Text>
             </Pressable>
           </View>
-        </View>
+        </GlassView>
       </View>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.72)',
-    justifyContent: 'center',
+    backgroundColor: p.backdrop,
+    justifyContent: 'center' as const,
     padding: 20,
   },
   sheet: {
-    backgroundColor: '#141418',
     borderRadius: 16,
     padding: 20,
-    borderWidth: 1,
-    borderColor: '#27272F',
   },
   title: {
-    color: '#FFFFFF',
+    ...t.heading,
+    color: p.textPrimary,
     fontSize: 18,
-    fontWeight: '700',
     marginBottom: 4,
   },
   hint: {
-    color: '#9CA3AF',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 13,
     marginBottom: 16,
   },
   label: {
-    color: '#D4D4D8',
+    ...t.label,
+    color: p.textPrimary,
     fontSize: 12,
-    fontWeight: '600',
     marginBottom: 6,
   },
   input: {
-    backgroundColor: '#0B0B0E',
-    color: '#FFFFFF',
+    ...t.body,
+    backgroundColor: p.primary,
+    color: p.textPrimary,
     borderWidth: 1,
-    borderColor: '#27272F',
+    borderColor: p.glassBorder,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -126,8 +124,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   actions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    flexDirection: 'row' as const,
+    justifyContent: 'flex-end' as const,
     gap: 10,
     marginTop: 6,
   },
@@ -136,18 +134,19 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   cancelText: {
-    color: '#A1A1AA',
-    fontWeight: '600',
+    ...t.label,
+    color: p.textSecondary,
   },
   saveBtn: {
-    backgroundColor: '#38BDF8',
+    backgroundColor: p.secondary,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 10,
   },
   saveText: {
-    color: '#09090B',
-    fontWeight: '700',
+    ...t.button,
+    color: p.onSecondary,
   },
 });
-

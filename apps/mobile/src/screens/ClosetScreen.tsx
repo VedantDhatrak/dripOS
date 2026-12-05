@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -20,8 +19,13 @@ import { GarmentCard } from '../components/GarmentCard';
 import { TagEditorModal } from '../components/TagEditorModal';
 import { getApiSettings } from '../config/apiConfig';
 import { useWardrobeItems } from '../hooks/useWardrobe';
+import type { GlobalPalette } from '../theme/palette';
+import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
 
 export function ClosetScreen() {
+  const { palette } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [filter, setFilter] = useState<ClosetFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [addVisible, setAddVisible] = useState(false);
@@ -67,7 +71,7 @@ export function ClosetScreen() {
         value={searchQuery}
         onChangeText={setSearchQuery}
         placeholder="Search by color, fabric, or name..."
-        placeholderTextColor="#52525B"
+        placeholderTextColor={palette.textMuted}
         style={styles.searchInput}
       />
 
@@ -75,7 +79,7 @@ export function ClosetScreen() {
 
       {isLoading ? (
         <View style={styles.centered}>
-          <ActivityIndicator color="#38BDF8" size="large" />
+          <ActivityIndicator color={palette.secondaryLight} size="large" />
           <Text style={styles.infoText}>Loading wardrobe...</Text>
         </View>
       ) : isError ? (
@@ -137,26 +141,27 @@ export function ClosetScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0A0A0D',
+    backgroundColor: 'transparent',
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 12,
   },
   title: {
-    color: '#FFFFFF',
+    ...t.display,
+    color: p.textPrimary,
     fontSize: 24,
-    fontWeight: '800',
   },
   subtitle: {
-    color: '#9CA3AF',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 13,
     marginTop: 2,
   },
@@ -164,25 +169,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: '#17171C',
+    backgroundColor: p.glassSurface,
     borderWidth: 1,
-    borderColor: '#27272F',
+    borderColor: p.glassBorder,
   },
   settingsText: {
-    color: '#38BDF8',
-    fontWeight: '700',
+    ...t.button,
+    color: p.secondaryLight,
     fontSize: 12,
   },
   searchInput: {
+    ...t.body,
     marginHorizontal: 16,
     marginBottom: 12,
-    backgroundColor: '#141418',
+    backgroundColor: p.glassSurface,
     borderWidth: 1,
-    borderColor: '#24242C',
+    borderColor: p.glassBorder,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    color: '#FFFFFF',
+    color: p.textPrimary,
     fontSize: 14,
   },
   gridContent: {
@@ -191,74 +197,80 @@ const styles = StyleSheet.create({
   },
   centered: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     padding: 28,
     marginTop: 40,
   },
   emptyTitle: {
-    color: '#FFFFFF',
+    ...t.heading,
+    color: p.textPrimary,
     fontSize: 17,
-    fontWeight: '700',
     marginBottom: 6,
   },
   errorTitle: {
-    color: '#F87171',
+    ...t.heading,
+    color: p.danger,
     fontSize: 17,
-    fontWeight: '700',
     marginBottom: 6,
   },
   infoText: {
-    color: '#9CA3AF',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 13,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     marginTop: 6,
   },
   urlHint: {
-    color: '#71717A',
+    ...t.body,
+    color: p.textMuted,
     fontSize: 12,
     marginTop: 6,
   },
   retryRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 10,
     marginTop: 16,
   },
   retryBtn: {
-    backgroundColor: '#38BDF8',
+    backgroundColor: p.secondary,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 10,
   },
   retryText: {
-    color: '#09090B',
-    fontWeight: '700',
+    ...t.button,
+    color: p.onSecondary,
   },
   configBtn: {
-    backgroundColor: '#1E1E26',
+    backgroundColor: p.glassElevated,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#32323E',
+    borderColor: p.glassBorderStrong,
   },
   configText: {
-    color: '#F4F4F5',
-    fontWeight: '600',
+    ...t.label,
+    color: p.textPrimary,
   },
   fab: {
-    position: 'absolute',
+    position: 'absolute' as const,
     right: 20,
     bottom: 24,
-    backgroundColor: '#38BDF8',
+    backgroundColor: p.secondary,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderRadius: 999,
     elevation: 6,
   },
   fabText: {
-    color: '#09090B',
-    fontWeight: '800',
+    ...t.button,
+    color: p.onSecondary,
     fontSize: 15,
   },
 });

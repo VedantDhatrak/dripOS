@@ -5,12 +5,14 @@ import {
   Alert,
   Modal,
   Pressable,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import type { GlobalPalette } from '../theme/palette';
+import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
 
 export interface ExtractedWebViewProduct {
   imageUri: string;
@@ -110,6 +112,8 @@ export function WebViewProductExtractorModal({
   onExtracted,
   onClose,
 }: WebViewProductExtractorModalProps) {
+  const { palette } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const webViewRef = useRef<WebView<{}>>(null);
   const [downloading, setDownloading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
@@ -197,7 +201,7 @@ export function WebViewProductExtractorModal({
 
         {(pageLoading || downloading) && (
           <View style={styles.statusBanner}>
-            <ActivityIndicator color="#38BDF8" size="small" />
+            <ActivityIndicator color={palette.secondaryLight} size="small" />
             <Text style={styles.statusText}>
               {downloading
                 ? 'Downloading product image...'
@@ -229,65 +233,73 @@ export function WebViewProductExtractorModal({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0A0A0D',
+    backgroundColor: p.primary,
   },
   toolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: '#141418',
+    backgroundColor: p.glassBar,
     borderBottomWidth: 1,
-    borderBottomColor: '#27272F',
+    borderBottomColor: p.glassBorder,
     gap: 10,
   },
   closeBtn: {
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#1E1E26',
+    backgroundColor: p.glassElevated,
+    borderWidth: 1,
+    borderColor: p.glassBorder,
   },
   closeText: {
-    color: '#E4E4E7',
-    fontWeight: '600',
+    ...t.label,
+    color: p.textPrimary,
     fontSize: 13,
   },
   titleBox: {
     flex: 1,
   },
   toolbarTitle: {
-    color: '#FFFFFF',
+    ...t.heading,
+    color: p.textPrimary,
     fontSize: 13,
-    fontWeight: '700',
   },
   urlPreview: {
-    color: '#9CA3AF',
+    ...t.body,
+    color: p.textSecondary,
     fontSize: 11,
   },
   grabBtn: {
-    backgroundColor: '#38BDF8',
+    backgroundColor: p.secondary,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
   },
   grabText: {
-    color: '#09090B',
-    fontWeight: '800',
+    ...t.button,
+    color: p.onSecondary,
     fontSize: 13,
   },
   statusBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#172536',
+    backgroundColor: p.secondarySoft,
+    borderBottomWidth: 1,
+    borderBottomColor: p.secondaryBorder,
   },
   statusText: {
-    color: '#93C5FD',
+    ...t.body,
+    color: p.secondaryLight,
     fontSize: 12,
     flex: 1,
   },

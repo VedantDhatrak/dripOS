@@ -12,7 +12,6 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -23,6 +22,10 @@ import {
   useUpdateGarment,
 } from '../hooks/useWardrobe';
 import { getMediaSource } from '../lib/apiClient';
+import type { GlobalPalette } from '../theme/palette';
+import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import type { GlobalTypography } from '../theme/typography';
+import { GlassView } from './GlassView';
 
 interface TagEditorModalProps {
   item: ClothingItem | null;
@@ -30,6 +33,8 @@ interface TagEditorModalProps {
 }
 
 export function TagEditorModal({ item, onClose }: TagEditorModalProps) {
+  const { palette } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
   const [category, setCategory] = useState<GarmentCategory>('top');
@@ -103,7 +108,7 @@ export function TagEditorModal({ item, onClose }: TagEditorModalProps) {
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <GlassView variant="elevated" blur style={styles.sheet}>
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.topRow}>
               <Image
@@ -153,7 +158,7 @@ export function TagEditorModal({ item, onClose }: TagEditorModalProps) {
               value={brand}
               onChangeText={setBrand}
               placeholder="Optional"
-              placeholderTextColor="#52525B"
+              placeholderTextColor={palette.textMuted}
               style={styles.input}
             />
 
@@ -219,29 +224,27 @@ export function TagEditorModal({ item, onClose }: TagEditorModalProps) {
               </Pressable>
             </View>
           </ScrollView>
-        </View>
+        </GlassView>
       </View>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
-    justifyContent: 'flex-end',
+    backgroundColor: p.backdrop,
+    justifyContent: 'flex-end' as const,
   },
   sheet: {
-    maxHeight: '88%',
-    backgroundColor: '#141418',
+    maxHeight: '88%' as const,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,
-    borderTopWidth: 1,
-    borderColor: '#27272F',
+    borderBottomWidth: 0,
   },
   topRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 14,
     marginBottom: 16,
   },
@@ -249,61 +252,69 @@ const styles = StyleSheet.create({
     width: 96,
     height: 112,
     borderRadius: 12,
-    backgroundColor: '#1E1E24',
+    backgroundColor: p.primaryElevated,
   },
   summaryBox: {
     flex: 1,
-    justifyContent: 'space-between',
+    justifyContent: 'space-between' as const,
   },
   aiSummary: {
-    color: '#E4E4E7',
+    ...t.body,
+    color: p.textPrimary,
     fontSize: 13,
     lineHeight: 18,
   },
   errorText: {
-    color: '#FCA5A5',
+    ...t.body,
+    color: p.danger,
     fontSize: 12,
     marginTop: 4,
   },
   metaLine: {
-    color: '#9CA3AF',
+    ...t.bodyMedium,
+    color: p.textSecondary,
     fontSize: 12,
-    textTransform: 'capitalize',
+    textTransform: 'capitalize' as const,
     marginTop: 4,
   },
   sourceLink: {
-    color: '#38BDF8',
+    ...t.label,
+    color: p.secondaryLight,
     fontSize: 11,
     marginTop: 4,
-    textDecorationLine: 'underline',
+    textDecorationLine: 'underline' as const,
   },
   statusToggle: {
     marginTop: 8,
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#1E293B',
-    alignSelf: 'flex-start',
+    backgroundColor: p.secondarySoft,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
+    alignSelf: 'flex-start' as const,
   },
   statusLaundry: {
-    backgroundColor: '#78350F',
+    backgroundColor: p.warningSoft,
+    borderColor: p.warningBorder,
   },
   statusText: {
-    color: '#F8FAFC',
+    ...t.label,
+    color: p.textPrimary,
     fontSize: 11,
-    fontWeight: '600',
   },
   label: {
-    color: '#A1A1AA',
+    ...t.label,
+    color: p.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
     marginBottom: 6,
   },
   input: {
-    backgroundColor: '#0B0B0E',
-    color: '#FFFFFF',
+    ...t.body,
+    backgroundColor: p.primary,
+    color: p.textPrimary,
     borderWidth: 1,
-    borderColor: '#27272F',
+    borderColor: p.glassBorder,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -311,8 +322,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 8,
     marginBottom: 14,
   },
@@ -320,33 +331,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: '#1C1C22',
+    backgroundColor: p.glassSurface,
     borderWidth: 1,
-    borderColor: '#2E2E38',
+    borderColor: p.glassBorder,
   },
   catChipActive: {
-    backgroundColor: '#38BDF8',
-    borderColor: '#38BDF8',
+    backgroundColor: p.secondary,
+    borderColor: p.secondaryBorder,
   },
   catText: {
-    color: '#D4D4D8',
+    ...t.bodyMedium,
+    color: p.textSecondary,
     fontSize: 12,
-    textTransform: 'capitalize',
+    textTransform: 'capitalize' as const,
   },
   catTextActive: {
-    color: '#09090B',
-    fontWeight: '700',
+    ...t.button,
+    color: p.onSecondary,
   },
   rowFields: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 10,
   },
   half: {
     flex: 1,
   },
   actions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
     marginTop: 4,
     marginBottom: 14,
   },
@@ -355,11 +367,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderColor: p.secondaryBorder,
+    backgroundColor: p.secondarySoft,
   },
   ghostText: {
-    color: '#38BDF8',
-    fontWeight: '600',
+    ...t.label,
+    color: p.secondaryLight,
     fontSize: 13,
   },
   deleteBtn: {
@@ -367,16 +380,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#EF4444',
+    borderColor: p.dangerBorder,
+    backgroundColor: p.dangerSoft,
   },
   deleteText: {
-    color: '#EF4444',
-    fontWeight: '600',
+    ...t.label,
+    color: p.danger,
     fontSize: 13,
   },
   footer: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    flexDirection: 'row' as const,
+    justifyContent: 'flex-end' as const,
     gap: 10,
   },
   cancelBtn: {
@@ -384,18 +398,20 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   cancelText: {
-    color: '#A1A1AA',
-    fontWeight: '600',
+    ...t.label,
+    color: p.textSecondary,
   },
   saveBtn: {
-    backgroundColor: '#38BDF8',
+    backgroundColor: p.secondary,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderRadius: 10,
   },
   saveText: {
-    color: '#09090B',
-    fontWeight: '700',
+    ...t.button,
+    color: p.onSecondary,
   },
 });
 
