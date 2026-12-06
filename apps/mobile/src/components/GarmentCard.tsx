@@ -13,18 +13,25 @@ interface GarmentCardProps {
 
 export function GarmentCard({ item, onPress }: GarmentCardProps) {
   const styles = useThemedStyles(createStyles);
-  const imagePath = item.media.thumbnailUrl ?? item.media.originalUrl;
+  const hasCutout = Boolean(item.media.cutoutUrl);
+  const imagePath =
+    item.media.cutoutUrl ?? item.media.thumbnailUrl ?? item.media.originalUrl;
   const isProcessing = item.ingestion.state === 'processing';
   const isFailed = item.ingestion.state === 'failed';
   const isLaundry = item.status === 'laundry';
 
   return (
     <Pressable onPress={() => onPress(item)} style={styles.card}>
-      <View style={styles.imageWrapper}>
+      <View
+        style={[
+          styles.imageWrapper,
+          hasCutout && styles.imageWrapperCutout,
+        ]}
+      >
         <Image
           source={getMediaSource(imagePath)}
           style={styles.image}
-          contentFit="cover"
+          contentFit={hasCutout ? 'contain' : 'cover'}
           transition={180}
         />
         {isProcessing && (
@@ -70,6 +77,10 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     width: '100%' as const,
     aspectRatio: 0.9,
     backgroundColor: p.primaryElevated,
+  },
+  imageWrapperCutout: {
+    backgroundColor: 'transparent',
+    padding: 10,
   },
   image: {
     width: '100%' as const,

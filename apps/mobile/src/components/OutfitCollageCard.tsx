@@ -14,13 +14,20 @@ interface CollageTileProps {
 
 function CollageTile({ item, size = 'large' }: CollageTileProps) {
   const styles = useThemedStyles(createStyles);
-  const imagePath = item.thumbnailUrl ?? item.originalUrl;
+  const hasCutout = Boolean(item.cutoutUrl);
+  const imagePath = item.cutoutUrl ?? item.thumbnailUrl ?? item.originalUrl;
   return (
-    <View style={[styles.tile, size === 'small' && styles.tileSmall]}>
+    <View
+      style={[
+        styles.tile,
+        size === 'small' && styles.tileSmall,
+        hasCutout && styles.tileCutout,
+      ]}
+    >
       <Image
         source={getMediaSource(imagePath)}
         style={styles.tileImage}
-        contentFit="cover"
+        contentFit={hasCutout ? 'contain' : 'cover'}
         transition={150}
       />
       <View style={styles.tileOverlay}>
@@ -228,6 +235,11 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   },
   tileSmall: {
     height: 118,
+  },
+  tileCutout: {
+    backgroundColor: p.glassElevated,
+    padding: 8,
+    paddingBottom: 34,
   },
   tileImage: {
     width: '100%' as const,

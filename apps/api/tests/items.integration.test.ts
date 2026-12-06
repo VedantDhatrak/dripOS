@@ -39,6 +39,23 @@ async function waitForItemReady(
   throw new Error(`Timed out waiting for item ${itemId} ingestion to finish`);
 }
 
+async function waitForCutoutReady(
+  app: ReturnType<typeof createApp>,
+  itemId: string,
+  authHeader: string
+) {
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const res = await request(app)
+      .get(`/api/v1/items/${itemId}`)
+      .set('Authorization', authHeader);
+    if (res.body.item?.ingestion?.cutoutState === 'ready') {
+      return res.body.item;
+    }
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  throw new Error(`Timed out waiting for item ${itemId} cutout to finish`);
+}
+
 describe('Phase 1 Media & Items Integration', () => {
   let mongoServer: MongoMemoryServer;
   const authHeader = `Bearer ${env.API_SECRET_TOKEN}`;
@@ -156,6 +173,65 @@ describe('Phase 1 Media & Items Integration', () => {
 
     expect(res.status).toBe(415);
     expect(res.body.error).toBe('UNSUPPORTED_MEDIA_TYPE');
+  });
+
+  it('generates trimmed WebP cutout on upload, supports disabled mode, and backfills existing items', async () => {
+    const samplePng = await createSamplePngBuffer();
+
+    // 1. Default test app uses MockBackgroundRemover
+    const uploadRes = await request(app)
+      .post('/api/v1/media/upload')
+      .set('Authorization', authHeader)
+      .attach('image', samplePng, {
+        filename: 'tee.png',
+        contentType: 'image/png',
+      });
+    expect(uploadRes.status).toBe(201);
+    const mediaId = uploadRes.body.mediaId as string;
+
+    const createRes = await request(app)
+      .post('/api/v1/items')
+      .set('Authorization', authHeader)
+      .send({ mediaId, source: { type: 'camera' } });
+    expect(createRes.status).toBe(202);
+
+    const itemId = createRes.body.item.id as string;
+    const withCutout = await waitForCutoutReady(app, itemId, authHeader);
+    expect(withCutout.media.cutoutUrl).toMatch(
+      new RegExp(`^/api/v1/media/${mediaId}\\?variant=cutout(&v=\\d+)?$`)
+    );
+
+    const getCutout = await request(app)
+      .get(`/api/v1/media/${mediaId}?variant=cutout`)
+      .set('Authorization', authHeader);
+    expect(getCutout.status).toBe(200);
+    expect(getCutout.headers['content-type']).toContain('image/webp');
+    expect(getCutout.body.subarray(0, 4).toString('ascii')).toBe('RIFF');
+
+    // 2. Disabled mode skips cutouts without breaking upload
+    const disabledApp = createApp({
+      aiProvider: new MockAIProvider(),
+      cutoutProvider: null,
+    });
+    const skippedRes = await request(disabledApp)
+      .post('/api/v1/items')
+      .set('Authorization', authHeader)
+      .send({ mediaId, source: { type: 'gallery' } });
+    expect(skippedRes.status).toBe(202);
+    expect(skippedRes.body.item.ingestion.cutoutState).toBe('skipped');
+    const skippedItemId = skippedRes.body.item.id as string;
+
+    // 3. Backfill on enabled app generates cutout for the skipped item
+    const backfillRes = await request(app)
+      .post('/api/v1/items/cutouts/backfill')
+      .set('Authorization', authHeader);
+    expect(backfillRes.status).toBe(202);
+    expect(backfillRes.body.queued).toBe(1);
+
+    const backfilled = await waitForCutoutReady(app, skippedItemId, authHeader);
+    expect(backfilled.media.cutoutUrl).toMatch(
+      new RegExp(`^/api/v1/media/${mediaId}\\?variant=cutout(&v=\\d+)?$`)
+    );
   });
 });
 

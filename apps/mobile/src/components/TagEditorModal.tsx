@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import {
   useDeleteGarment,
+  useGenerateCutout,
   useRetagGarment,
   useUpdateGarment,
 } from '../hooks/useWardrobe';
@@ -44,6 +45,7 @@ export function TagEditorModal({ item, onClose }: TagEditorModalProps) {
 
   const updateGarment = useUpdateGarment();
   const retagGarment = useRetagGarment();
+  const generateCutout = useGenerateCutout();
   const deleteGarment = useDeleteGarment();
 
   useEffect(() => {
@@ -91,6 +93,18 @@ export function TagEditorModal({ item, onClose }: TagEditorModalProps) {
     onClose();
   };
 
+  const handleCutout = async () => {
+    try {
+      await generateCutout.mutateAsync(item.id);
+      onClose();
+    } catch (err) {
+      Alert.alert(
+        'Cutout Failed',
+        err instanceof Error ? err.message : 'Unable to queue cutout'
+      );
+    }
+  };
+
   const handleDelete = () => {
     Alert.alert('Remove Garment', `Delete "${item.name}" from your closet?`, [
       { text: 'Cancel', style: 'cancel' },
@@ -112,9 +126,11 @@ export function TagEditorModal({ item, onClose }: TagEditorModalProps) {
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.topRow}>
               <Image
-                source={getMediaSource(item.media.originalUrl)}
+                source={getMediaSource(
+                  item.media.cutoutUrl ?? item.media.originalUrl
+                )}
                 style={styles.preview}
-                contentFit="cover"
+                contentFit={item.media.cutoutUrl ? 'contain' : 'cover'}
               />
               <View style={styles.summaryBox}>
                 <Text style={styles.aiSummary}>{item.tags.aiSummary}</Text>
@@ -204,6 +220,14 @@ export function TagEditorModal({ item, onClose }: TagEditorModalProps) {
             <View style={styles.actions}>
               <Pressable onPress={() => void handleRetag()} style={styles.ghostBtn}>
                 <Text style={styles.ghostText}>Re-Tag AI</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void handleCutout()}
+                style={styles.ghostBtn}
+              >
+                <Text style={styles.ghostText}>
+                  {item.media.cutoutUrl ? 'Redo Cutout' : 'Cutout'}
+                </Text>
               </Pressable>
               <Pressable onPress={handleDelete} style={styles.deleteBtn}>
                 <Text style={styles.deleteText}>Delete</Text>

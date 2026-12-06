@@ -12,6 +12,7 @@ import type {
 import {
   createClothingItem,
   deleteClothingItem,
+  generateItemCutout,
   listClothingItems,
   retagClothingItem,
   updateClothingItem,
@@ -28,7 +29,10 @@ export function useWardrobeItems(filters: Partial<ListItemsQuery>) {
     refetchInterval: (query) => {
       const items = query.state.data?.items ?? [];
       const hasProcessing = items.some(
-        (item) => item.ingestion.state === 'processing'
+        (item) =>
+          item.ingestion.state === 'processing' ||
+          item.ingestion.cutoutState === 'pending' ||
+          item.ingestion.cutoutState === 'processing'
       );
       return hasProcessing ? 2000 : false;
     },
@@ -90,6 +94,17 @@ export function useRetagGarment() {
 
   return useMutation({
     mutationFn: (id: string) => retagClothingItem(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: WARDROBE_QUERY_KEY });
+    },
+  });
+}
+
+export function useGenerateCutout() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => generateItemCutout(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WARDROBE_QUERY_KEY });
     },

@@ -38,6 +38,7 @@ export function toHydratedOutfitItem(
     category: doc.category,
     subCategory: doc.subCategory,
     primaryColor: doc.tags.primaryColor,
+    cutoutUrl: doc.media.cutoutUrl,
     thumbnailUrl: doc.media.thumbnailUrl,
     originalUrl: doc.media.originalUrl,
     status: doc.status,

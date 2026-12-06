@@ -27,6 +27,11 @@ const EnvSchema = z.object({
   GEMINI_STYLIST_MODEL: z.string().default('gemini-3.5-flash-lite'),
   OPENAI_API_KEY: z.string().optional(),
 
+  CUTOUT_PROVIDER: z
+    .enum(['local', 'removebg', 'disabled'])
+    .default('local'),
+  REMOVE_BG_API_KEY: z.string().optional(),
+
   CORS_ORIGIN: z.string().default('*'),
 });
 

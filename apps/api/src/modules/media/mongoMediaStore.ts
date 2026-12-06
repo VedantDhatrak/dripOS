@@ -10,6 +10,7 @@ import { MediaAssetModel } from '../../models/mediaAsset.model';
 import type {
   LoadedMediaBinary,
   MediaStore,
+  SavedCutoutResult,
   SaveMediaInput,
 } from './storageProvider';
 
@@ -97,6 +98,56 @@ export class MongoMediaStore implements MediaStore {
       sizeBytes: compressed.mainBuffer.byteLength,
       originalUrl: `/api/v1/media/${mediaId}`,
       thumbnailUrl: `/api/v1/media/${mediaId}?variant=thumb`,
+    };
+  }
+
+  async saveCutoutImage(
+    ownerId: string,
+    mediaId: string,
+    rgbaBuffer: Buffer
+  ): Promise<SavedCutoutResult> {
+    if (!Types.ObjectId.isValid(mediaId)) {
+      throw new Error('Invalid mediaId for cutout storage');
+    }
+
+    let cutoutBuffer: Buffer;
+    try {
+      cutoutBuffer = await sharp(rgbaBuffer)
+        .trim()
+        .resize({
+          width: 800,
+          height: 800,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .webp({ quality: 82 })
+        .toBuffer();
+    } catch {
+      // Fallback if trim() encounters an edge-case uniform buffer
+      cutoutBuffer = await sharp(rgbaBuffer)
+        .resize({
+          width: 800,
+          height: 800,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .webp({ quality: 82 })
+        .toBuffer();
+    }
+
+    await MediaAssetModel.updateOne(
+      { _id: mediaId, ownerId },
+      {
+        $set: {
+          cutoutData: cutoutBuffer,
+          cutoutMimeType: 'image/webp',
+        },
+      }
+    );
+
+    return {
+      mimeType: 'image/webp',
+      sizeBytes: cutoutBuffer.byteLength,
     };
   }
 

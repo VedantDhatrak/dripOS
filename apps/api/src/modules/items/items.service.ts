@@ -12,6 +12,7 @@ import {
   type ClothingItemDocument,
 } from '../../models/clothingItem.model';
 import type { AIProvider } from '../ai/aiProvider';
+import type { BackgroundRemoverProvider } from '../media/cutoutProvider';
 import type { MediaStore } from '../media/storageProvider';
 import { toClothingItemDto } from './items.mapper';
 
@@ -20,9 +21,12 @@ function escapeRegex(value: string): string {
 }
 
 export class ItemsService {
+  private cutoutQueue: Promise<void> = Promise.resolve();
+
   constructor(
     private readonly mediaStore: MediaStore,
-    private readonly aiProvider: AIProvider
+    private readonly aiProvider: AIProvider,
+    private readonly cutoutProvider: BackgroundRemoverProvider | null = null
   ) {}
 
   async createItem(
@@ -54,14 +58,101 @@ export class ItemsService {
       userVerified: false,
       ingestion: {
         state: 'processing',
-        cutoutState: 'skipped',
+        cutoutState: this.cutoutProvider ? 'pending' : 'skipped',
       },
     });
 
     const itemId = String(doc._id);
     this.enqueueVisionTagging(ownerId, itemId, input.mediaId, Boolean(input.name));
+    if (this.cutoutProvider) {
+      this.enqueueCutout(ownerId, itemId, input.mediaId);
+    }
 
     return toClothingItemDto(doc);
+  }
+
+  enqueueCutout(ownerId: string, itemId: string, mediaId: string): void {
+    if (!this.cutoutProvider) return;
+
+    this.cutoutQueue = this.cutoutQueue
+      .then(() => this.runCutoutGeneration(ownerId, itemId, mediaId))
+      .catch((err) => {
+        logger.error({ err, itemId }, 'Background garment cutout failed');
+      });
+  }
+
+  async runCutoutGeneration(
+    ownerId: string,
+    itemId: string,
+    mediaId: string
+  ): Promise<void> {
+    if (!this.cutoutProvider) {
+      await ClothingItemModel.updateOne(
+        { _id: itemId, ownerId },
+        { $set: { 'ingestion.cutoutState': 'skipped' } }
+      );
+      return;
+    }
+
+    const startedAt = Date.now();
+    try {
+      await ClothingItemModel.updateOne(
+        { _id: itemId, ownerId },
+        { $set: { 'ingestion.cutoutState': 'processing' } }
+      );
+
+      const binary = await this.mediaStore.getBinary(ownerId, mediaId, 'original');
+      if (!binary || binary.buffer.byteLength === 0) {
+        throw new Error('Media binary missing or empty for cutout generation');
+      }
+
+      const rgbaBuffer = await this.cutoutProvider.removeBackground({
+        buffer: binary.buffer,
+        mimeType: binary.mimeType,
+      });
+
+      const saved = await this.mediaStore.saveCutoutImage(
+        ownerId,
+        mediaId,
+        rgbaBuffer
+      );
+
+      await ClothingItemModel.updateOne(
+        { _id: itemId, ownerId },
+        {
+          $set: {
+            'media.cutoutUrl': `/api/v1/media/${mediaId}?variant=cutout&v=${Date.now()}`,
+            'ingestion.cutoutState': 'ready',
+          },
+        }
+      );
+
+      logger.info(
+        {
+          itemId,
+          mediaId,
+          provider: this.cutoutProvider.name,
+          sizeBytes: saved.sizeBytes,
+          durationMs: Date.now() - startedAt,
+        },
+        'Background cutout completed'
+      );
+    } catch (err) {
+      logger.error(
+        {
+          err,
+          itemId,
+          mediaId,
+          provider: this.cutoutProvider.name,
+          durationMs: Date.now() - startedAt,
+        },
+        'Background cutout failed'
+      );
+      await ClothingItemModel.updateOne(
+        { _id: itemId, ownerId },
+        { $set: { 'ingestion.cutoutState': 'failed' } }
+      );
+    }
   }
 
   enqueueVisionTagging(
@@ -293,6 +384,62 @@ export class ItemsService {
 
     this.enqueueVisionTagging(ownerId, itemId, updated.media.mediaId, false);
     return toClothingItemDto(updated as unknown as ClothingItemDocument);
+  }
+
+  async generateCutoutForItem(
+    ownerId: string,
+    itemId: string
+  ): Promise<ClothingItem> {
+    if (!Types.ObjectId.isValid(itemId)) {
+      throw new AppError(404, 'ITEM_NOT_FOUND', 'Clothing item not found');
+    }
+
+    const nextState = this.cutoutProvider ? 'pending' : 'skipped';
+    const updated = await ClothingItemModel.findOneAndUpdate(
+      { _id: itemId, ownerId },
+      { $set: { 'ingestion.cutoutState': nextState } },
+      { new: true }
+    ).lean();
+
+    if (!updated) {
+      throw new AppError(404, 'ITEM_NOT_FOUND', 'Clothing item not found');
+    }
+
+    if (this.cutoutProvider) {
+      this.enqueueCutout(ownerId, itemId, updated.media.mediaId);
+    }
+
+    return toClothingItemDto(updated as unknown as ClothingItemDocument);
+  }
+
+  async backfillMissingCutouts(ownerId: string): Promise<{ queued: number }> {
+    if (!this.cutoutProvider) {
+      return { queued: 0 };
+    }
+
+    const candidates = await ClothingItemModel.find(
+      {
+        ownerId,
+        status: { $ne: 'archived' },
+        $or: [
+          { 'media.cutoutUrl': { $exists: false } },
+          { 'media.cutoutUrl': null },
+          { 'media.cutoutUrl': '' },
+        ],
+      },
+      { _id: 1, media: 1 }
+    ).lean();
+
+    for (const doc of candidates) {
+      const id = String(doc._id);
+      await ClothingItemModel.updateOne(
+        { _id: id, ownerId },
+        { $set: { 'ingestion.cutoutState': 'pending' } }
+      );
+      this.enqueueCutout(ownerId, id, doc.media.mediaId);
+    }
+
+    return { queued: candidates.length };
   }
 
   async deleteItem(ownerId: string, itemId: string): Promise<void> {

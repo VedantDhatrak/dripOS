@@ -70,6 +70,7 @@ export type IngestionState = z.infer<typeof IngestionStateSchema>;
 
 export const CutoutStateSchema = z.enum([
   'pending',
+  'processing',
   'ready',
   'skipped',
   'failed',

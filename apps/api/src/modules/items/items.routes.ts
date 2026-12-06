@@ -57,6 +57,16 @@ export function createItemsRouter(
     }
   );
 
+  router.post('/cutouts/backfill', aiEndpointLimiter, async (req, res, next) => {
+    try {
+      const ownerId = getOwnerId(req);
+      const result = await itemsService.backfillMissingCutouts(ownerId);
+      res.status(202).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get(
     '/',
     validateRequest({ query: ListItemsQuerySchema }),
@@ -73,6 +83,16 @@ export function createItemsRouter(
       }
     }
   );
+
+  router.post('/cutouts/backfill', aiEndpointLimiter, async (req, res, next) => {
+    try {
+      const ownerId = getOwnerId(req);
+      const result = await itemsService.backfillMissingCutouts(ownerId);
+      res.status(202).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.get('/:id', async (req, res, next) => {
     try {
@@ -106,6 +126,19 @@ export function createItemsRouter(
     try {
       const ownerId = getOwnerId(req);
       const item = await itemsService.retagItem(ownerId, String(req.params.id));
+      res.status(202).json({ item });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/:id/cutout', aiEndpointLimiter, async (req, res, next) => {
+    try {
+      const ownerId = getOwnerId(req);
+      const item = await itemsService.generateCutoutForItem(
+        ownerId,
+        String(req.params.id)
+      );
       res.status(202).json({ item });
     } catch (err) {
       next(err);

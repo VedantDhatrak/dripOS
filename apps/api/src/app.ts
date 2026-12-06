@@ -14,6 +14,10 @@ import { createItemsRouter } from './modules/items/items.routes';
 import { ItemsService } from './modules/items/items.service';
 import type { FetchLike } from './modules/items/urlIngestor';
 import { createMediaRouter } from './modules/media/media.routes';
+import {
+  getCutoutProvider,
+  type BackgroundRemoverProvider,
+} from './modules/media/cutoutProvider';
 import { mongoMediaStore } from './modules/media/mongoMediaStore';
 import type { MediaStore } from './modules/media/storageProvider';
 import { createOutfitsRouter } from './modules/outfits/outfits.routes';
@@ -23,6 +27,7 @@ import { healthRouter } from './routes/health';
 export interface CreateAppOptions {
   mediaStore?: MediaStore;
   aiProvider?: AIProvider;
+  cutoutProvider?: BackgroundRemoverProvider | null;
   fetchFn?: FetchLike;
 }
 
@@ -31,7 +36,11 @@ export function createApp(options: CreateAppOptions = {}) {
 
   const mediaStore = options.mediaStore ?? mongoMediaStore;
   const aiProvider = options.aiProvider ?? getAIProvider();
-  const itemsService = new ItemsService(mediaStore, aiProvider);
+  const cutoutProvider =
+    options.cutoutProvider === undefined
+      ? getCutoutProvider()
+      : options.cutoutProvider;
+  const itemsService = new ItemsService(mediaStore, aiProvider, cutoutProvider);
   const outfitsService = new OutfitsService(aiProvider);
   const insightsService = new InsightsService(aiProvider);
 

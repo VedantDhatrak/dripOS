@@ -19,8 +19,18 @@ export interface LoadedMediaBinary {
   mimeType: AllowedImageMimeType;
 }
 
+export interface SavedCutoutResult {
+  mimeType: AllowedImageMimeType;
+  sizeBytes: number;
+}
+
 export interface MediaStore {
   saveCompressedImage(input: SaveMediaInput): Promise<UploadMediaResponse>;
+  saveCutoutImage(
+    ownerId: string,
+    mediaId: string,
+    rgbaBuffer: Buffer
+  ): Promise<SavedCutoutResult>;
   getBinary(
     ownerId: string,
     mediaId: string,

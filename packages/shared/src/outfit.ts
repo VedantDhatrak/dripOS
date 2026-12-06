@@ -75,6 +75,7 @@ export const HydratedOutfitItemSchema = z.object({
   category: GarmentCategorySchema,
   subCategory: z.string(),
   primaryColor: z.string(),
+  cutoutUrl: z.string().optional(),
   thumbnailUrl: z.string().optional(),
   originalUrl: z.string(),
   status: GarmentStatusSchema,

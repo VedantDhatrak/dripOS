@@ -165,6 +165,14 @@ export async function retagClothingItem(id: string): Promise<ClothingItem> {
   return data.item;
 }
 
+export async function generateItemCutout(id: string): Promise<ClothingItem> {
+  const data = await requestJson<{ item: ClothingItem }>(
+    `/api/v1/items/${id}/cutout`,
+    { method: 'POST' }
+  );
+  return data.item;
+}
+
 export async function deleteClothingItem(id: string): Promise<void> {
   return requestJson<void>(`/api/v1/items/${id}`, {
     method: 'DELETE',
