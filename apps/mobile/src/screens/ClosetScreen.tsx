@@ -31,6 +31,7 @@ export function ClosetScreen() {
   const [addVisible, setAddVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<ClothingItem | null>(null);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
   const queryFilters = useMemo<Partial<ListItemsQuery>>(() => {
     const next: Partial<ListItemsQuery> = { limit: 40 };
@@ -45,10 +46,19 @@ export function ClosetScreen() {
     return next;
   }, [filter, searchQuery]);
 
-  const { data, isLoading, isError, error, refetch, isRefetching } =
+  const { data, isLoading, isError, error, refetch } =
     useWardrobeItems(queryFilters);
 
   const items = data?.items ?? [];
+
+  const handleManualRefresh = async () => {
+    setManualRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setManualRefreshing(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -106,8 +116,8 @@ export function ClosetScreen() {
           data={items}
           keyExtractor={(item) => item.id}
           numColumns={2}
-          refreshing={isRefetching}
-          onRefresh={() => void refetch()}
+          refreshing={manualRefreshing}
+          onRefresh={() => void handleManualRefresh()}
           contentContainerStyle={styles.gridContent}
           renderItem={({ item }) => (
             <GarmentCard item={item} onPress={setEditingItem} />
