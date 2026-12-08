@@ -59,6 +59,31 @@ export function createOutfitsRouter(outfitsService: OutfitsService): Router {
     }
   );
 
+  router.get(
+    '/wear-history',
+    async (req, res, next) => {
+      try {
+        const ownerId = getOwnerId(req);
+        const rawLimit = Number(req.query.limit ?? 30);
+        const limit = Number.isFinite(rawLimit) ? rawLimit : 30;
+        const result = await outfitsService.listWearHistory(ownerId, limit);
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.delete('/wear-history/:logId', async (req, res, next) => {
+    try {
+      const ownerId = getOwnerId(req);
+      await outfitsService.deleteWearLog(ownerId, String(req.params.logId));
+      res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.post('/:id/wear', async (req, res, next) => {
     try {
       const ownerId = getOwnerId(req);

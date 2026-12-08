@@ -8,8 +8,10 @@ import {
   type GenerateOutfitsResponse,
   type GeneratedOutfitResult,
   type ListOutfitsQuery,
+  type ListWearHistoryResponse,
   type OutfitRating,
   type PopulatedOutfit,
+  type WearLogEntry,
 } from '@dripos/shared';
 import { logger } from '../../config/logger';
 import { AppError } from '../../middleware/errorHandler';
@@ -95,30 +97,52 @@ export class OutfitsService {
 
   private async loadBlockedAndTasteMemory(ownerId: string): Promise<{
     blockedSignatures: Set<string>;
+    recentSignatures: Set<string>;
     tasteMemory: TasteMemoryContext;
   }> {
-    const [blockedDocs, likedDocs, dislikedDocs] = await Promise.all([
-      OutfitModel.find(
-        { ownerId, $or: [{ isFavorite: true }, { rating: -1 }] },
-        { itemSignature: 1 }
-      )
-        .limit(200)
-        .lean(),
-      OutfitModel.find(
-        { ownerId, $or: [{ rating: 1 }, { isFavorite: true }] },
-        { occasion: 1, stylistNote: 1 }
-      )
-        .sort({ updatedAt: -1 })
-        .limit(5)
-        .lean(),
-      OutfitModel.find({ ownerId, rating: -1 }, { occasion: 1, stylistNote: 1 })
-        .sort({ updatedAt: -1 })
-        .limit(5)
-        .lean(),
-    ]);
+    const twoDaysAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    const [blockedDocs, likedDocs, dislikedDocs, recentWearLogs] =
+      await Promise.all([
+        OutfitModel.find(
+          { ownerId, $or: [{ isFavorite: true }, { rating: -1 }] },
+          { itemSignature: 1 }
+        )
+          .limit(200)
+          .lean(),
+        OutfitModel.find(
+          { ownerId, $or: [{ rating: 1 }, { isFavorite: true }] },
+          { occasion: 1, stylistNote: 1 }
+        )
+          .sort({ updatedAt: -1 })
+          .limit(5)
+          .lean(),
+        OutfitModel.find(
+          { ownerId, rating: -1 },
+          { occasion: 1, stylistNote: 1 }
+        )
+          .sort({ updatedAt: -1 })
+          .limit(5)
+          .lean(),
+        WearLogModel.find(
+          { ownerId, wornAt: { $gte: twoDaysAgo } },
+          { itemIds: 1 }
+        )
+          .limit(50)
+          .lean(),
+      ]);
+
+    const recentSignatures = new Set<string>();
+    for (const log of recentWearLogs) {
+      if (log.itemIds && log.itemIds.length >= 2) {
+        recentSignatures.add(
+          computeItemSignature(log.itemIds.map((id) => String(id)))
+        );
+      }
+    }
 
     return {
       blockedSignatures: new Set(blockedDocs.map((d) => d.itemSignature)),
+      recentSignatures,
       tasteMemory: {
         likedNotes: likedDocs.map((d) => `${d.occasion}: ${d.stylistNote}`),
         dislikedNotes: dislikedDocs.map(
@@ -149,12 +173,17 @@ export class OutfitsService {
       validatorCandidates.set(id, { id, category: doc.category });
     }
 
-    const { blockedSignatures, tasteMemory } =
+    const { blockedSignatures, recentSignatures, tasteMemory } =
       await this.loadBlockedAndTasteMemory(ownerId);
     const compactCandidates = candidates.map(toCompactGarmentContext);
 
     const validatedResults: GeneratedOutfitResult[] = [];
     const batchBlocked = new Set<string>(blockedSignatures);
+    if (!input.anchorItemIds?.length && candidates.length >= 6) {
+      for (const sig of recentSignatures) {
+        batchBlocked.add(sig);
+      }
+    }
     let droppedCount = 0;
     let lastRejectionReasons: string[] = [];
     let modelUsed = 'unknown';
@@ -526,6 +555,95 @@ export class OutfitsService {
         { _id: { $in: itemIds }, ownerId, 'usage.pairedCountSaved': { $gt: 0 } },
         { $inc: { 'usage.pairedCountSaved': -1 } }
       );
+    }
+  }
+
+  async listWearHistory(
+    ownerId: string,
+    limit = 30
+  ): Promise<ListWearHistoryResponse> {
+    const safeLimit = Math.max(1, Math.min(50, limit));
+    const [logs, total] = await Promise.all([
+      WearLogModel.find({ ownerId })
+        .sort({ wornAt: -1 })
+        .limit(safeLimit)
+        .lean(),
+      WearLogModel.countDocuments({ ownerId }),
+    ]);
+
+    const outfitIds = new Set<string>();
+    const itemIds = new Set<string>();
+    for (const log of logs) {
+      if (log.outfitId) outfitIds.add(String(log.outfitId));
+      for (const id of log.itemIds ?? []) {
+        itemIds.add(String(id));
+      }
+    }
+
+    const [outfitDocs, itemDocs] = await Promise.all([
+      outfitIds.size > 0
+        ? OutfitModel.find(
+            { _id: { $in: [...outfitIds] }, ownerId },
+            { name: 1 }
+          ).lean()
+        : Promise.resolve([]),
+      itemIds.size > 0
+        ? ClothingItemModel.find({
+            _id: { $in: [...itemIds] },
+            ownerId,
+          }).lean()
+        : Promise.resolve([]),
+    ]);
+
+    const outfitNameById = new Map<string, string>();
+    for (const o of outfitDocs) {
+      outfitNameById.set(String(o._id), o.name);
+    }
+
+    const itemById = new Map<string, ClothingItemDocument>();
+    for (const item of itemDocs) {
+      itemById.set(
+        String(item._id),
+        item as unknown as ClothingItemDocument
+      );
+    }
+
+    const entries: WearLogEntry[] = logs.map((log) => {
+      const hydratedItems = [];
+      for (const rawId of log.itemIds ?? []) {
+        const garment = itemById.get(String(rawId));
+        if (garment) {
+          hydratedItems.push(toHydratedOutfitItem(garment, garment.category));
+        }
+      }
+
+      return {
+        id: String(log._id),
+        outfitId: log.outfitId ? String(log.outfitId) : undefined,
+        outfitName: log.outfitId
+          ? outfitNameById.get(String(log.outfitId))
+          : undefined,
+        occasion: log.occasion,
+        wornAt: new Date(log.wornAt).toISOString(),
+        hydratedItems,
+      };
+    });
+
+    return { logs: entries, total };
+  }
+
+  async deleteWearLog(ownerId: string, logId: string): Promise<void> {
+    if (!Types.ObjectId.isValid(logId)) {
+      throw new AppError(404, 'WEAR_LOG_NOT_FOUND', 'Wear log entry not found');
+    }
+
+    const deleted = await WearLogModel.findOneAndDelete({
+      _id: logId,
+      ownerId,
+    }).lean();
+
+    if (!deleted) {
+      throw new AppError(404, 'WEAR_LOG_NOT_FOUND', 'Wear log entry not found');
     }
   }
 }

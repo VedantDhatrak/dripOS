@@ -1,13 +1,17 @@
 import type { PopulatedOutfit } from '@dripos/shared';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Pressable,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ManualOutfitBuilderModal } from '../components/ManualOutfitBuilderModal';
 import { OutfitCollageCard } from '../components/OutfitCollageCard';
+import { WearHistoryList } from '../components/WearHistoryList';
 import {
   useDeleteOutfit,
   useRateOutfit,
@@ -18,9 +22,14 @@ import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
 
+type SavedTabMode = 'fits' | 'history';
+
 export function SavedOutfitsScreen() {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const [mode, setMode] = useState<SavedTabMode>('fits');
+  const [builderVisible, setBuilderVisible] = useState(false);
+
   const { data, isLoading, isRefetching, refetch } = useSavedOutfits();
   const wearMutation = useWearOutfit();
   const rateMutation = useRateOutfit();
@@ -54,13 +63,52 @@ export function SavedOutfitsScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Saved Looks</Text>
-        <Text style={styles.subtitle}>
-          {data ? `${data.total} saved outfits` : 'Your curated fits'}
-        </Text>
+        <View style={styles.headerText}>
+          <Text style={styles.title}>Saved Looks</Text>
+          <Text style={styles.subtitle}>
+            {data ? `${data.total} saved outfits` : 'Your curated fits'}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => setBuilderVisible(true)}
+          style={styles.buildBtn}
+        >
+          <Text style={styles.buildBtnText}>+ Build Fit</Text>
+        </Pressable>
       </View>
 
-      {isLoading ? (
+      <View style={styles.segmentRow}>
+        <Pressable
+          onPress={() => setMode('fits')}
+          style={[styles.segmentBtn, mode === 'fits' && styles.segmentActive]}
+        >
+          <Text
+            style={[
+              styles.segmentText,
+              mode === 'fits' && styles.segmentTextActive,
+            ]}
+          >
+            Saved Fits
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setMode('history')}
+          style={[styles.segmentBtn, mode === 'history' && styles.segmentActive]}
+        >
+          <Text
+            style={[
+              styles.segmentText,
+              mode === 'history' && styles.segmentTextActive,
+            ]}
+          >
+            Wear History
+          </Text>
+        </Pressable>
+      </View>
+
+      {mode === 'history' ? (
+        <WearHistoryList />
+      ) : isLoading ? (
         <View style={styles.centered}>
           <ActivityIndicator color={palette.secondaryLight} size="large" />
         </View>
@@ -99,12 +147,18 @@ export function SavedOutfitsScreen() {
             <View style={styles.centered}>
               <Text style={styles.emptyTitle}>No saved outfits yet</Text>
               <Text style={styles.emptySubtitle}>
-                Open the Stylist tab to generate and save your favorite combinations.
+                Tap "+ Build Fit" above or open the Stylist tab to generate and
+                save your favorite combinations.
               </Text>
             </View>
           }
         />
       )}
+
+      <ManualOutfitBuilderModal
+        visible={builderVisible}
+        onClose={() => setBuilderVisible(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -115,9 +169,16 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     backgroundColor: 'transparent',
   },
   header: {
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 12,
+    paddingBottom: 10,
+    gap: 12,
+  },
+  headerText: {
+    flex: 1,
   },
   title: {
     ...t.display,
@@ -129,6 +190,47 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     color: p.textSecondary,
     fontSize: 13,
     marginTop: 2,
+  },
+  buildBtn: {
+    backgroundColor: p.secondary,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+  },
+  buildBtnText: {
+    ...t.button,
+    color: p.onSecondary,
+    fontSize: 13,
+  },
+  segmentRow: {
+    flexDirection: 'row' as const,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    gap: 8,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: p.glassSurface,
+    borderWidth: 1,
+    borderColor: p.glassBorder,
+    alignItems: 'center' as const,
+  },
+  segmentActive: {
+    backgroundColor: p.secondarySoft,
+    borderColor: p.secondaryBorder,
+  },
+  segmentText: {
+    ...t.label,
+    color: p.textSecondary,
+    fontSize: 13,
+  },
+  segmentTextActive: {
+    ...t.button,
+    color: p.secondaryLight,
   },
   listContent: {
     paddingHorizontal: 16,
@@ -154,4 +256,3 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     textAlign: 'center' as const,
   },
 });
-

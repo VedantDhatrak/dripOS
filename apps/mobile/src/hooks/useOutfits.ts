@@ -10,8 +10,10 @@ import type {
 } from '@dripos/shared';
 import {
   deleteOutfit,
+  deleteWearLog,
   generateOutfits,
   listOutfits,
+  listWearHistory,
   logOutfitWear,
   rateOutfit,
   saveOutfit,
@@ -19,6 +21,7 @@ import {
 import { WARDROBE_QUERY_KEY } from './useWardrobe';
 
 export const OUTFITS_QUERY_KEY = ['saved-outfits'] as const;
+export const WEAR_HISTORY_QUERY_KEY = ['wear-history'] as const;
 
 export function useSavedOutfits() {
   return useQuery({
@@ -52,7 +55,26 @@ export function useWearOutfit() {
     mutationFn: (outfitId: string) => logOutfitWear(outfitId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: OUTFITS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: WEAR_HISTORY_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: WARDROBE_QUERY_KEY });
+    },
+  });
+}
+
+export function useWearHistory(limit = 30) {
+  return useQuery({
+    queryKey: [...WEAR_HISTORY_QUERY_KEY, limit],
+    queryFn: () => listWearHistory(limit),
+  });
+}
+
+export function useDeleteWearLog() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (logId: string) => deleteWearLog(logId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: WEAR_HISTORY_QUERY_KEY });
     },
   });
 }

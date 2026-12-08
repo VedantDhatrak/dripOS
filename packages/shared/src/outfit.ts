@@ -138,3 +138,21 @@ export const WardrobeGapReportSchema = z.object({
 });
 export type WardrobeGapReport = z.infer<typeof WardrobeGapReportSchema>;
 
+export const WearLogEntrySchema = z.object({
+  id: z.string(),
+  outfitId: z.string().optional(),
+  outfitName: z.string().optional(),
+  occasion: z.string().optional(),
+  wornAt: z.string().datetime(),
+  hydratedItems: z.array(HydratedOutfitItemSchema),
+});
+export type WearLogEntry = z.infer<typeof WearLogEntrySchema>;
+
+export const ListWearHistoryResponseSchema = z.object({
+  logs: z.array(WearLogEntrySchema),
+  total: z.number().int().min(0),
+});
+export type ListWearHistoryResponse = z.infer<
+  typeof ListWearHistoryResponseSchema
+>;
+

@@ -252,5 +252,79 @@ describe('Phase 2 Stylist & Outfits Integration', () => {
     expect(genRes.body.outfits).toHaveLength(1);
     expect(genRes.body.outfits[0].hydratedItems).toHaveLength(2);
   });
+
+  it('saves manual outfits, lists and deletes wear history, and enforces 48h recency guard', async () => {
+    const top1 = await seedGarment({ name: 'Olive Tee', category: 'top', color: 'olive' });
+    const top2 = await seedGarment({ name: 'Cream Shirt', category: 'top', color: 'cream' });
+    const bot1 = await seedGarment({ name: 'Black Jeans', category: 'bottom', color: 'black' });
+    const bot2 = await seedGarment({ name: 'Tan Chinos', category: 'bottom', color: 'tan' });
+    const shoe1 = await seedGarment({ name: 'Sneakers', category: 'footwear', color: 'white' });
+    await seedGarment({ name: 'Loafers', category: 'footwear', color: 'brown' });
+
+    // Save a manual outfit
+    const manualSave = await request(app)
+      .post('/api/v1/outfits')
+      .set('Authorization', authHeader)
+      .send({
+        name: 'Custom Weekend Fit',
+        occasion: 'Hangout',
+        source: 'manual',
+        items: [
+          { itemId: String(top1._id), slot: 'top' },
+          { itemId: String(bot1._id), slot: 'bottom' },
+          { itemId: String(shoe1._id), slot: 'footwear' },
+        ],
+        stylistNote: 'Manually styled for Hangout.',
+        isFavorite: true,
+        rating: 1,
+      });
+    expect(manualSave.status).toBe(201);
+    const manualId = manualSave.body.outfit.id as string;
+
+    // Log wear
+    const wearRes = await request(app)
+      .post(`/api/v1/outfits/${manualId}/wear`)
+      .set('Authorization', authHeader);
+    expect(wearRes.status).toBe(200);
+
+    // Also add an un-favorited recent wear log to verify recency guard independently of isFavorite
+    const { computeItemSignature } = await import('@dripos/shared');
+    const recentSig = computeItemSignature([
+      String(top2._id),
+      String(bot2._id),
+      String(shoe1._id),
+    ]);
+    await WearLogModel.create({
+      ownerId: env.PERSONAL_OWNER_ID,
+      itemIds: [top2._id, bot2._id, shoe1._id],
+      occasion: 'Yesterday Fit',
+      wornAt: new Date(),
+    });
+
+    await request(app)
+      .post('/api/v1/outfits/generate')
+      .set('Authorization', authHeader)
+      .send({ occasion: 'Casual', count: 2 });
+    expect(stubProvider.lastBlocked).toContain(recentSig);
+
+    // List wear history
+    const historyRes = await request(app)
+      .get('/api/v1/outfits/wear-history?limit=10')
+      .set('Authorization', authHeader);
+    expect(historyRes.status).toBe(200);
+    expect(historyRes.body.total).toBe(2);
+    expect(historyRes.body.logs[0].hydratedItems.length).toBeGreaterThanOrEqual(2);
+
+    const firstLogId = historyRes.body.logs[0].id as string;
+    const delLogRes = await request(app)
+      .delete(`/api/v1/outfits/wear-history/${firstLogId}`)
+      .set('Authorization', authHeader);
+    expect(delLogRes.status).toBe(204);
+
+    const afterDel = await request(app)
+      .get('/api/v1/outfits/wear-history?limit=10')
+      .set('Authorization', authHeader);
+    expect(afterDel.body.total).toBe(1);
+  });
 });
 

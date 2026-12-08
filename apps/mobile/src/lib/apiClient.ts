@@ -9,6 +9,7 @@ import type {
   IngestUrlResult,
   ListItemsQuery,
   ListOutfitsQuery,
+  ListWearHistoryResponse,
   OutfitRating,
   PopulatedOutfit,
   UpdateClothingItemInput,
@@ -227,6 +228,20 @@ export async function logOutfitWear(id: string): Promise<PopulatedOutfit> {
     { method: 'POST' }
   );
   return data.outfit;
+}
+
+export async function listWearHistory(
+  limit = 30
+): Promise<ListWearHistoryResponse> {
+  return requestJson<ListWearHistoryResponse>(
+    `/api/v1/outfits/wear-history?limit=${limit}`
+  );
+}
+
+export async function deleteWearLog(logId: string): Promise<void> {
+  return requestJson<void>(`/api/v1/outfits/wear-history/${logId}`, {
+    method: 'DELETE',
+  });
 }
 
 export async function rateOutfit(
