@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { ClothingItem, ListItemsQuery } from '@dripos/shared';
 import { useMemo, useState } from 'react';
 import {
@@ -22,6 +23,7 @@ import { useWardrobeItems } from '../hooks/useWardrobe';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
+import { ProfileScreen } from './ProfileScreen';
 
 export function ClosetScreen() {
   const { palette } = useTheme();
@@ -29,6 +31,7 @@ export function ClosetScreen() {
   const [filter, setFilter] = useState<ClosetFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [addVisible, setAddVisible] = useState(false);
+  const [profileVisible, setProfileVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<ClothingItem | null>(null);
   const [manualRefreshing, setManualRefreshing] = useState(false);
@@ -70,10 +73,14 @@ export function ClosetScreen() {
           </Text>
         </View>
         <Pressable
-          onPress={() => setSettingsVisible(true)}
-          style={styles.settingsBtn}
+          onPress={() => setProfileVisible(true)}
+          style={styles.profileBtn}
         >
-          <Text style={styles.settingsText}>API</Text>
+          <Ionicons
+            name="person-circle-outline"
+            size={24}
+            color={palette.secondaryLight}
+          />
         </Pressable>
       </View>
 
@@ -142,6 +149,11 @@ export function ClosetScreen() {
         item={editingItem}
         onClose={() => setEditingItem(null)}
       />
+      <ProfileScreen
+        visible={profileVisible}
+        onClose={() => setProfileVisible(false)}
+        onOpenApiSettings={() => setSettingsVisible(true)}
+      />
       <ApiSettingsModal
         visible={settingsVisible}
         onClose={() => setSettingsVisible(false)}
@@ -175,18 +187,15 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     fontSize: 13,
     marginTop: 2,
   },
-  settingsBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
+  profileBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     backgroundColor: p.glassSurface,
     borderWidth: 1,
     borderColor: p.glassBorder,
-  },
-  settingsText: {
-    ...t.button,
-    color: p.secondaryLight,
-    fontSize: 12,
   },
   searchInput: {
     ...t.body,

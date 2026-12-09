@@ -6,8 +6,11 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AmbientBackdrop } from './src/components/AmbientBackdrop';
 import { BottomTabBar, type AppTab } from './src/components/BottomTabBar';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { AuthScreen } from './src/screens/AuthScreen';
 import { ClosetScreen } from './src/screens/ClosetScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
+import { LandingScreen } from './src/screens/LandingScreen';
 import { SavedOutfitsScreen } from './src/screens/SavedOutfitsScreen';
 import { StylistScreen } from './src/screens/StylistScreen';
 import { ThemeProvider } from './src/theme/ThemeProvider';
@@ -22,8 +25,33 @@ const queryClient = new QueryClient({
   },
 });
 
-export default function App() {
+function AppShell() {
+  const { isAuthenticated } = useAuth();
+  const [authStep, setAuthStep] = useState<'landing' | 'auth'>('landing');
   const [activeTab, setActiveTab] = useState<AppTab>('closet');
+
+  if (!isAuthenticated) {
+    return authStep === 'landing' ? (
+      <LandingScreen onStart={() => setAuthStep('auth')} />
+    ) : (
+      <AuthScreen onBack={() => setAuthStep('landing')} />
+    );
+  }
+
+  return (
+    <>
+      <View style={styles.content}>
+        {activeTab === 'closet' && <ClosetScreen />}
+        {activeTab === 'stylist' && <StylistScreen />}
+        {activeTab === 'saved' && <SavedOutfitsScreen />}
+        {activeTab === 'insights' && <InsightsScreen />}
+      </View>
+      <BottomTabBar activeTab={activeTab} onSelect={setActiveTab} />
+    </>
+  );
+}
+
+export default function App() {
   const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
 
   if (!fontsLoaded && !fontError) {
@@ -33,18 +61,14 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          <AmbientBackdrop>
-            <View style={styles.content}>
-              {activeTab === 'closet' && <ClosetScreen />}
-              {activeTab === 'stylist' && <StylistScreen />}
-              {activeTab === 'saved' && <SavedOutfitsScreen />}
-              {activeTab === 'insights' && <InsightsScreen />}
-            </View>
-            <BottomTabBar activeTab={activeTab} onSelect={setActiveTab} />
-          </AmbientBackdrop>
-          <StatusBar style="light" />
-        </QueryClientProvider>
+        <AuthProvider>
+          <QueryClientProvider client={queryClient}>
+            <AmbientBackdrop>
+              <AppShell />
+            </AmbientBackdrop>
+            <StatusBar style="light" />
+          </QueryClientProvider>
+        </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

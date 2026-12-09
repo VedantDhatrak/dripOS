@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { getApiSettings, updateApiSettings } from '../config/apiConfig';
+import { useAuth } from '../context/AuthContext';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
@@ -18,6 +19,7 @@ export function ApiSettingsModal({
   onSaved,
 }: ApiSettingsModalProps) {
   const { palette } = useTheme();
+  const { user, signOut } = useAuth();
   const styles = useThemedStyles(createStyles);
   const [baseUrl, setBaseUrl] = useState('');
   const [token, setToken] = useState('');
@@ -69,6 +71,17 @@ export function ApiSettingsModal({
           />
 
           <View style={styles.actions}>
+            {user ? (
+              <Pressable
+                onPress={() => {
+                  onClose();
+                  signOut();
+                }}
+                style={styles.signOutBtn}
+              >
+                <Text style={styles.signOutText}>Sign Out</Text>
+              </Pressable>
+            ) : null}
             <Pressable onPress={onClose} style={styles.cancelBtn}>
               <Text style={styles.cancelText}>Cancel</Text>
             </Pressable>
@@ -148,5 +161,18 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   saveText: {
     ...t.button,
     color: p.onSecondary,
+  },
+  signOutBtn: {
+    marginRight: 'auto' as const,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: p.dangerBorder,
+    backgroundColor: p.dangerSoft,
+  },
+  signOutText: {
+    ...t.label,
+    color: p.danger,
   },
 });
