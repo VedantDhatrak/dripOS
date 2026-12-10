@@ -17,7 +17,10 @@ import {
   AuthWaveHeader,
   type AuthMode,
 } from '../components/auth/AuthWaveHeader';
+import { OtpVerificationModal } from '../components/auth/OtpVerificationModal';
+import { ResetPasswordModal } from '../components/auth/ResetPasswordModal';
 import { useAuth } from '../context/AuthContext';
+import { ApiRequestError } from '../lib/apiClient';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
@@ -29,7 +32,8 @@ interface AuthScreenProps {
 export function AuthScreen({ onBack }: AuthScreenProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { signIn, signUp, isSubmitting } = useAuth();
+  const { signIn, signUp, verifySignUpOtp, resendSignUpOtp, isSubmitting } =
+    useAuth();
 
   const [mode, setMode] = useState<AuthMode>('signin');
   const [name, setName] = useState('');
@@ -37,6 +41,8 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [pendingOtpEmail, setPendingOtpEmail] = useState<string | null>(null);
+  const [resetModalVisible, setResetModalVisible] = useState(false);
 
   const handleSubmit = async () => {
     try {
@@ -47,9 +53,20 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
           Alert.alert('Mismatch', 'Passwords do not match.');
           return;
         }
-        await signUp({ name, email, password });
+        const { email: pendingEmail } = await signUp({ name, email, password });
+        setPendingOtpEmail(pendingEmail);
       }
     } catch (err) {
+      if (
+        err instanceof ApiRequestError &&
+        err.code === 'EMAIL_NOT_VERIFIED'
+      ) {
+        const cleanEmail = email.trim().toLowerCase();
+        await resendSignUpOtp(cleanEmail).catch(() => undefined);
+        setPendingOtpEmail(cleanEmail);
+        return;
+      }
+
       Alert.alert(
         mode === 'signin' ? 'Sign In Failed' : 'Sign Up Failed',
         err instanceof Error ? err.message : 'Please check your details.'
@@ -142,6 +159,15 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
           </View>
         )}
 
+        {mode === 'signin' && (
+          <Pressable
+            onPress={() => setResetModalVisible(true)}
+            style={styles.forgotLink}
+          >
+            <Text style={styles.forgotText}>Forgot Password?</Text>
+          </Pressable>
+        )}
+
         <Pressable
           disabled={isSubmitting}
           onPress={() => void handleSubmit()}
@@ -182,6 +208,32 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
           <Text style={styles.backText}>Back to Welcome</Text>
         </Pressable>
       </ScrollView>
+
+      <OtpVerificationModal
+        visible={Boolean(pendingOtpEmail)}
+        email={pendingOtpEmail}
+        busy={isSubmitting}
+        onVerify={async (otp) => {
+          if (!pendingOtpEmail) return;
+          await verifySignUpOtp(pendingOtpEmail, otp);
+          setPendingOtpEmail(null);
+        }}
+        onResend={async () => {
+          if (!pendingOtpEmail) return;
+          await resendSignUpOtp(pendingOtpEmail);
+        }}
+        onClose={() => setPendingOtpEmail(null)}
+      />
+
+      <ResetPasswordModal
+        visible={resetModalVisible}
+        initialEmail={email}
+        onClose={() => setResetModalVisible(false)}
+        onSuccess={(updatedEmail) => {
+          setEmail(updatedEmail);
+          setMode('signin');
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -268,6 +320,15 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     ...t.label,
     color: p.textMuted,
     fontSize: 12,
+  },
+  forgotLink: {
+    alignItems: 'center' as const,
+    marginBottom: 8,
+  },
+  forgotText: {
+    ...t.label,
+    color: p.secondaryLight,
+    fontSize: 13,
   },
 });
 

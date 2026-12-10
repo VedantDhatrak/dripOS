@@ -18,3 +18,14 @@ export const aiEndpointLimiter = rateLimit({
   },
 });
 
+export const authEndpointLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'RATE_LIMITED',
+    message: 'Too many authentication attempts, please try again in a few minutes.',
+  },
+});
+

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
 import { AppError } from './errorHandler';
 
@@ -28,8 +29,9 @@ function timingSafeMatch(provided: string, expected: string): boolean {
 }
 
 /**
- * Single-user personal API authentication middleware.
- * Validates `Authorization: Bearer <API_SECRET_TOKEN>` using timing-safe comparison.
+ * Authenticates requests using either:
+ * 1. User JWT issued by `/api/v1/auth/login` or `/api/v1/auth/verify-signup-otp`
+ * 2. Legacy personal `API_SECRET_TOKEN` (maps to `PERSONAL_OWNER_ID` for scripts/tests)
  */
 export function requirePersonalAuth(
   req: Request,
@@ -46,14 +48,28 @@ export function requirePersonalAuth(
   }
 
   const token = header.slice('Bearer '.length).trim();
-  if (!timingSafeMatch(token, env.API_SECRET_TOKEN)) {
-    res.status(401).json({
-      error: 'UNAUTHORIZED',
-      message: 'Invalid authorization token',
-    });
+
+  if (timingSafeMatch(token, env.API_SECRET_TOKEN)) {
+    req.ownerId = env.PERSONAL_OWNER_ID;
+    next();
     return;
   }
 
-  req.ownerId = env.PERSONAL_OWNER_ID;
-  next();
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET) as { sub?: string };
+    if (!decoded || typeof decoded.sub !== 'string' || !decoded.sub) {
+      res.status(401).json({
+        error: 'UNAUTHORIZED',
+        message: 'Invalid authorization token',
+      });
+      return;
+    }
+    req.ownerId = decoded.sub;
+    next();
+  } catch {
+    res.status(401).json({
+      error: 'UNAUTHORIZED',
+      message: 'Invalid or expired authorization token',
+    });
+  }
 }

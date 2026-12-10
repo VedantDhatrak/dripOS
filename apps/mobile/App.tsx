@@ -26,9 +26,13 @@ const queryClient = new QueryClient({
 });
 
 function AppShell() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isRestoring } = useAuth();
   const [authStep, setAuthStep] = useState<'landing' | 'auth'>('landing');
   const [activeTab, setActiveTab] = useState<AppTab>('closet');
+
+  if (isRestoring) {
+    return null;
+  }
 
   if (!isAuthenticated) {
     return authStep === 'landing' ? (

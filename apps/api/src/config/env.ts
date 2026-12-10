@@ -12,6 +12,16 @@ const EnvSchema = z.object({
 
   PERSONAL_OWNER_ID: z.string().min(1).default('owner-local'),
   API_SECRET_TOKEN: z.string().min(8).default('dev-local-secret-token'),
+  JWT_SECRET: z.string().min(16).default('dripos-dev-jwt-secret-change-me'),
+  JWT_EXPIRES_IN: z.string().default('30d'),
+
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  FROM_EMAIL: z.string().optional(),
+  FROM_NAME: z.string().default('DripOS'),
+  PUBLIC_API_URL: z.string().optional(),
 
   MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/dripos'),
 

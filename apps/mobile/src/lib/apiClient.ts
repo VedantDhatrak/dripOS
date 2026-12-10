@@ -1,19 +1,28 @@
 import { File, UploadType } from 'expo-file-system';
 import type {
+  AuthSessionResponse,
+  AuthUser,
   ClosetStats,
   ClothingItem,
   CreateClothingItemInput,
   CreateOutfitInput,
+  ForgotPasswordInput,
   GenerateOutfitsInput,
   GenerateOutfitsResponse,
   IngestUrlResult,
   ListItemsQuery,
   ListOutfitsQuery,
   ListWearHistoryResponse,
+  LoginInput,
   OutfitRating,
   PopulatedOutfit,
+  ResendOtpInput,
+  ResetPasswordInput,
+  SignUpInput,
+  SignUpPendingResponse,
   UpdateClothingItemInput,
   UploadMediaResponse,
+  VerifyOtpInput,
   WardrobeGapReport,
 } from '@dripos/shared';
 import { getApiSettings } from '../config/apiConfig';
@@ -287,5 +296,64 @@ export async function getGapAnalysis(
 ): Promise<GapAnalysisResponse> {
   const qs = refresh ? '?refresh=true' : '';
   return requestJson<GapAnalysisResponse>(`/api/v1/insights/gap-analysis${qs}`);
+}
+
+export async function signupUser(
+  input: SignUpInput
+): Promise<SignUpPendingResponse> {
+  return requestJson<SignUpPendingResponse>('/api/v1/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function verifySignupOtp(
+  input: VerifyOtpInput
+): Promise<AuthSessionResponse> {
+  return requestJson<AuthSessionResponse>('/api/v1/auth/verify-signup-otp', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function resendOtp(
+  input: ResendOtpInput
+): Promise<{ message: string }> {
+  return requestJson<{ message: string }>('/api/v1/auth/resend-otp', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function loginUser(
+  input: LoginInput
+): Promise<AuthSessionResponse> {
+  return requestJson<AuthSessionResponse>('/api/v1/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function forgotPassword(
+  input: ForgotPasswordInput
+): Promise<{ message: string }> {
+  return requestJson<{ message: string }>('/api/v1/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function resetPassword(
+  input: ResetPasswordInput
+): Promise<{ message: string }> {
+  return requestJson<{ message: string }>('/api/v1/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchCurrentUser(): Promise<AuthUser> {
+  const data = await requestJson<{ user: AuthUser }>('/api/v1/auth/me');
+  return data.user;
 }
 
