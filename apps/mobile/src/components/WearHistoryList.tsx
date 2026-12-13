@@ -1,6 +1,7 @@
 import type { WearLogEntry } from '@dripos/shared';
 import { Image } from 'expo-image';
-import { Alert, FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
+import { useDialog } from '../context/DialogContext';
 import { useDeleteWearLog, useWearHistory } from '../hooks/useOutfits';
 import { getMediaSource } from '../lib/apiClient';
 import type { GlobalPalette } from '../theme/palette';
@@ -31,13 +32,14 @@ function formatRelativeDay(isoDate: string): string {
 
 export function WearHistoryList() {
   const styles = useThemedStyles(createStyles);
+  const { alert } = useDialog();
   const { data, isLoading, refetch, isRefetching } = useWearHistory(30);
   const deleteLog = useDeleteWearLog();
 
   const logs = data?.logs ?? [];
 
   const handleDelete = (entry: WearLogEntry) => {
-    Alert.alert(
+    alert(
       'Remove Wear Entry',
       `Remove "${entry.outfitName ?? 'this wear log'}" from history?`,
       [
@@ -47,7 +49,8 @@ export function WearHistoryList() {
           style: 'destructive',
           onPress: () => void deleteLog.mutateAsync(entry.id),
         },
-      ]
+      ],
+      'warning'
     );
   };
 

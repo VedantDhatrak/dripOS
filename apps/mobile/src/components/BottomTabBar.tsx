@@ -1,31 +1,62 @@
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { GlobalPalette } from '../theme/palette';
-import { useThemedStyles } from '../theme/ThemeProvider';
+import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
 import { GlassView } from './GlassView';
 
 export type AppTab = 'closet' | 'stylist' | 'saved' | 'insights';
 
-const TABS: Array<{ id: AppTab; label: string }> = [
-  { id: 'closet', label: 'Closet' },
-  { id: 'stylist', label: 'Stylist' },
-  { id: 'saved', label: 'Saved' },
-  { id: 'insights', label: 'Insights' },
+const TABS: Array<{
+  id: AppTab;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  activeIcon: keyof typeof Ionicons.glyphMap;
+}> = [
+  { id: 'closet', label: 'Closet', icon: 'shirt-outline', activeIcon: 'shirt' },
+  {
+    id: 'stylist',
+    label: 'Stylist',
+    icon: 'sparkles-outline',
+    activeIcon: 'sparkles',
+  },
+  {
+    id: 'saved',
+    label: 'Saved',
+    icon: 'bookmark-outline',
+    activeIcon: 'bookmark',
+  },
+  {
+    id: 'insights',
+    label: 'Insights',
+    icon: 'stats-chart-outline',
+    activeIcon: 'stats-chart',
+  },
 ];
 
 interface BottomTabBarProps {
   activeTab: AppTab;
   onSelect: (tab: AppTab) => void;
+  onAddPress?: () => void;
 }
 
-export function BottomTabBar({ activeTab, onSelect }: BottomTabBarProps) {
+export function BottomTabBar({
+  activeTab,
+  onSelect,
+  onAddPress,
+}: BottomTabBarProps) {
+  const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
 
   return (
-    <GlassView variant="bar" blur style={styles.glassWrap}>
-      <SafeAreaView edges={['bottom']}>
-        <View style={styles.bar}>
+    <SafeAreaView
+      edges={['bottom']}
+      pointerEvents="box-none"
+      style={styles.floatingWrap}
+    >
+      <View pointerEvents="box-none" style={styles.row}>
+        <GlassView variant="bar" blur style={styles.pillBar}>
           {TABS.map((tab) => {
             const active = tab.id === activeTab;
             return (
@@ -33,50 +64,109 @@ export function BottomTabBar({ activeTab, onSelect }: BottomTabBarProps) {
                 key={tab.id}
                 onPress={() => onSelect(tab.id)}
                 style={[styles.tab, active && styles.tabActive]}
+                accessibilityRole="tab"
+                accessibilityLabel={tab.label}
+                accessibilityState={{ selected: active }}
               >
-                <Text style={[styles.label, active && styles.labelActive]}>
-                  {tab.label}
-                </Text>
+                {tab.id === 'stylist' ? (
+                  <MaterialCommunityIcons
+                    name="hanger"
+                    size={20}
+                    color={
+                      active ? palette.textPrimary : palette.textSecondary
+                    }
+                  />
+                ) : (
+                  <Ionicons
+                    name={active ? tab.activeIcon : tab.icon}
+                    size={19}
+                    color={
+                      active ? palette.textPrimary : palette.textSecondary
+                    }
+                  />
+                )}
+                {active && <Text style={styles.labelActive}>{tab.label}</Text>}
               </Pressable>
             );
           })}
-        </View>
-      </SafeAreaView>
-    </GlassView>
+        </GlassView>
+
+        {onAddPress ? (
+          <Pressable
+            onPress={onAddPress}
+            style={styles.addBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Add Garment"
+          >
+            <Ionicons name="add" size={26} color={palette.onSecondary} />
+          </Pressable>
+        ) : null}
+      </View>
+    </SafeAreaView>
   );
 }
 
 const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
-  glassWrap: {
-    borderWidth: 0,
-    borderTopWidth: 1,
-    borderTopColor: p.glassBorder,
-  } as ViewStyle,
-  bar: {
-    flexDirection: 'row' as const,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 8,
+  floatingWrap: {
+    position: 'absolute' as const,
+    left: 16,
+    right: 16,
+    bottom: 0,
+    paddingBottom: 10,
   },
-  tab: {
-    flex: 1,
+  row: {
+    flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    paddingVertical: 10,
-    borderRadius: 12,
+    gap: 10,
+  },
+  pillBar: {
+    flex: 1,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    padding: 6,
+    borderRadius: 999,
+    borderColor: p.glassBorderStrong,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.4,
+    shadowRadius: 20,
+    elevation: 14,
+  } as ViewStyle,
+  tab: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   tabActive: {
     backgroundColor: p.secondarySoft,
     borderColor: p.secondaryBorder,
-  },
-  label: {
-    ...t.label,
-    color: p.textSecondary,
-    fontSize: 13,
+    paddingHorizontal: 16,
+    gap: 7,
   },
   labelActive: {
     ...t.button,
-    color: p.secondaryLight,
+    color: p.textPrimary,
+    fontSize: 13,
+  },
+  addBtn: {
+    width: 56,
+    height: 56,
+    borderRadius: 999,
+    backgroundColor: p.secondary,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    shadowColor: p.secondary,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.45,
+    shadowRadius: 16,
+    elevation: 14,
   },
 });

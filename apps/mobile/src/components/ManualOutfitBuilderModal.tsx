@@ -1,15 +1,18 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { ClothingItem, GarmentCategory } from '@dripos/shared';
 import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
 import {
-  Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useDialog } from '../context/DialogContext';
 import { useSaveOutfit, useWearOutfit } from '../hooks/useOutfits';
 import { useWardrobeItems } from '../hooks/useWardrobe';
 import { getMediaSource } from '../lib/apiClient';
@@ -38,10 +41,12 @@ export function ManualOutfitBuilderModal({
 }: ManualOutfitBuilderModalProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { alert } = useDialog();
 
   const [name, setName] = useState('');
   const [occasion, setOccasion] = useState('Everyday');
   const [activeSlot, setActiveSlot] = useState<GarmentCategory>('top');
+  const [showDetails, setShowDetails] = useState(false);
   const [selectedBySlot, setSelectedBySlot] = useState<
     Partial<Record<GarmentCategory, ClothingItem>>
   >({});
@@ -73,6 +78,7 @@ export function ManualOutfitBuilderModal({
     setName('');
     setOccasion('Everyday');
     setActiveSlot('top');
+    setShowDetails(false);
     setSelectedBySlot({});
     onClose();
   };
@@ -91,9 +97,11 @@ export function ManualOutfitBuilderModal({
 
   const handleSave = async (logWornToday: boolean) => {
     if (!hasValidCore) {
-      Alert.alert(
+      alert(
         'Incomplete Outfit',
-        'Pick a Top + Bottom (or a One-Piece) to build an outfit.'
+        'Pick a Top + Bottom (or a One-Piece) to build an outfit.',
+        undefined,
+        'warning'
       );
       return;
     }
@@ -121,9 +129,11 @@ export function ManualOutfitBuilderModal({
 
       resetAndClose();
     } catch (err) {
-      Alert.alert(
+      alert(
         'Save Failed',
-        err instanceof Error ? err.message : 'Unable to save outfit'
+        err instanceof Error ? err.message : 'Unable to save outfit',
+        undefined,
+        'error'
       );
     }
   };
@@ -131,127 +141,217 @@ export function ManualOutfitBuilderModal({
   const busy = saveMutation.isPending || wearMutation.isPending;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={resetAndClose}>
-      <View style={styles.backdrop}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="slide"
+      onRequestClose={resetAndClose}
+    >
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <Pressable style={styles.backdropDismiss} onPress={resetAndClose} />
         <GlassView variant="elevated" blur style={styles.sheet}>
-          <Text style={styles.title}>Build Manual Outfit</Text>
-          <Text style={styles.subtitle}>
-            Pick pieces from each slot to save your own combination.
-          </Text>
-
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="Outfit name (optional)"
-            placeholderTextColor={palette.textMuted}
-            style={styles.input}
-          />
-          <TextInput
-            value={occasion}
-            onChangeText={setOccasion}
-            placeholder="Occasion (e.g. Everyday, Date Night)"
-            placeholderTextColor={palette.textMuted}
-            style={styles.input}
-          />
-
+          <View style={styles.handleBar} />
           <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.slotRow}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           >
-            {SLOT_ORDER.map(({ slot, label }) => {
-              const active = activeSlot === slot;
-              const picked = Boolean(selectedBySlot[slot]);
-              return (
-                <Pressable
-                  key={slot}
-                  onPress={() => setActiveSlot(slot)}
-                  style={[
-                    styles.slotChip,
-                    active && styles.slotChipActive,
-                    !active && picked && styles.slotChipPicked,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.slotText,
-                      active && styles.slotTextActive,
-                    ]}
-                  >
-                    {picked ? `✓ ${label}` : label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+            <View style={styles.headerRow}>
+              <View style={styles.headerCopy}>
+                <Text style={styles.title}>Build Outfit</Text>
+                <Text style={styles.subtitle}>
+                  Pick a Top + Bottom (or One-Piece) from your closet.
+                </Text>
+              </View>
+              <Pressable
+                onPress={resetAndClose}
+                style={styles.closeIconBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+              >
+                <Ionicons name="close" size={18} color={palette.textSecondary} />
+              </Pressable>
+            </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.pickerRow}
-          >
-            {itemsInSlot.length === 0 ? (
-              <Text style={styles.emptySlot}>
-                No active {activeSlot.replace('_', ' ')} items found.
-              </Text>
-            ) : (
-              itemsInSlot.map((item) => {
-                const selected = selectedBySlot[activeSlot]?.id === item.id;
-                const imgPath =
-                  item.media.cutoutUrl ??
-                  item.media.thumbnailUrl ??
-                  item.media.originalUrl;
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.slotRow}
+            >
+              {SLOT_ORDER.map(({ slot, label }) => {
+                const active = activeSlot === slot;
+                const picked = Boolean(selectedBySlot[slot]);
                 return (
                   <Pressable
-                    key={item.id}
-                    onPress={() => toggleItem(item)}
-                    style={[styles.garmentTile, selected && styles.garmentSelected]}
+                    key={slot}
+                    onPress={() => setActiveSlot(slot)}
+                    style={[
+                      styles.slotChip,
+                      active && styles.slotChipActive,
+                      !active && picked && styles.slotChipPicked,
+                    ]}
                   >
-                    <Image
-                      source={getMediaSource(imgPath)}
-                      style={styles.garmentImg}
-                      contentFit={item.media.cutoutUrl ? 'contain' : 'cover'}
-                    />
-                    <Text numberOfLines={1} style={styles.garmentName}>
-                      {item.name}
+                    {picked && (
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={13}
+                        color={
+                          active ? palette.onSecondary : palette.secondaryLight
+                        }
+                      />
+                    )}
+                    <Text
+                      style={[
+                        styles.slotText,
+                        active && styles.slotTextActive,
+                      ]}
+                    >
+                      {label}
                     </Text>
                   </Pressable>
                 );
-              })
-            )}
-          </ScrollView>
+              })}
+            </ScrollView>
 
-          <Text style={styles.summary}>
-            Selected ({selectedItems.length}):{' '}
-            {selectedItems.length > 0
-              ? selectedItems.map((s) => s.item.name).join(' • ')
-              : 'None yet'}
-          </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.pickerRow}
+            >
+              {itemsInSlot.length === 0 ? (
+                <Text style={styles.emptySlot}>
+                  No active {activeSlot.replace('_', ' ')} items found.
+                </Text>
+              ) : (
+                itemsInSlot.map((item) => {
+                  const selected = selectedBySlot[activeSlot]?.id === item.id;
+                  const imgPath =
+                    item.media.cutoutUrl ??
+                    item.media.thumbnailUrl ??
+                    item.media.originalUrl;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => toggleItem(item)}
+                      style={[
+                        styles.garmentTile,
+                        selected && styles.garmentSelected,
+                      ]}
+                    >
+                      <Image
+                        source={getMediaSource(imgPath)}
+                        style={styles.garmentImg}
+                        contentFit={item.media.cutoutUrl ? 'contain' : 'cover'}
+                      />
+                      <Text numberOfLines={1} style={styles.garmentName}>
+                        {item.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })
+              )}
+            </ScrollView>
 
-          <View style={styles.actions}>
-            <Pressable
-              disabled={busy}
-              onPress={() => void handleSave(false)}
-              style={styles.secondaryBtn}
-            >
-              <Text style={styles.secondaryText}>Save Fit</Text>
-            </Pressable>
-            <Pressable
-              disabled={busy}
-              onPress={() => void handleSave(true)}
-              style={styles.primaryBtn}
-            >
-              <Text style={styles.primaryText}>
-                {busy ? 'Saving...' : 'Save & Wore Today'}
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>
+                Selected ({selectedItems.length})
               </Text>
-            </Pressable>
-          </View>
+              {!hasValidCore && (
+                <Text style={styles.summaryHint}>
+                  Needs Top + Bottom or One-Piece
+                </Text>
+              )}
+            </View>
 
-          <Pressable onPress={resetAndClose} style={styles.closeBtn}>
-            <Text style={styles.closeText}>Cancel</Text>
-          </Pressable>
+            {selectedItems.length > 0 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.selectedChipsRow}
+              >
+                {selectedItems.map(({ item }) => (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => toggleItem(item)}
+                    style={styles.selectedChip}
+                  >
+                    <Text numberOfLines={1} style={styles.selectedChipText}>
+                      {item.name}
+                    </Text>
+                    <Ionicons
+                      name="close-circle"
+                      size={14}
+                      color={palette.secondaryLight}
+                    />
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
+
+            <Pressable
+              onPress={() => setShowDetails((prev) => !prev)}
+              style={styles.detailsToggle}
+            >
+              <Text style={styles.detailsToggleText}>
+                Details (Name & Occasion)
+              </Text>
+              <Ionicons
+                name={showDetails ? 'chevron-up' : 'chevron-down'}
+                size={16}
+                color={palette.textSecondary}
+              />
+            </Pressable>
+
+            {showDetails && (
+              <View style={styles.detailsGroup}>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Outfit name (optional)"
+                  placeholderTextColor={palette.textMuted}
+                  style={styles.input}
+                />
+                <TextInput
+                  value={occasion}
+                  onChangeText={setOccasion}
+                  placeholder="Occasion (e.g. Everyday, Date Night)"
+                  placeholderTextColor={palette.textMuted}
+                  style={styles.input}
+                />
+              </View>
+            )}
+
+            <View style={styles.actions}>
+              <Pressable
+                disabled={busy || !hasValidCore}
+                onPress={() => void handleSave(false)}
+                style={[
+                  styles.secondaryBtn,
+                  (!hasValidCore || busy) && styles.btnDisabled,
+                ]}
+              >
+                <Text style={styles.secondaryText}>Save Fit</Text>
+              </Pressable>
+              <Pressable
+                disabled={busy || !hasValidCore}
+                onPress={() => void handleSave(true)}
+                style={[
+                  styles.primaryBtn,
+                  (!hasValidCore || busy) && styles.btnDisabled,
+                ]}
+              >
+                <Text style={styles.primaryText}>
+                  {busy ? 'Saving...' : 'Save & Wore Today'}
+                </Text>
+              </Pressable>
+            </View>
+          </ScrollView>
         </GlassView>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -262,12 +362,35 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     backgroundColor: p.backdrop,
     justifyContent: 'flex-end' as const,
   },
+  backdropDismiss: {
+    flex: 1,
+  },
   sheet: {
     maxHeight: '88%' as const,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 34,
     borderBottomWidth: 0,
+  },
+  handleBar: {
+    width: 38,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: p.glassBorderStrong,
+    alignSelf: 'center' as const,
+    marginBottom: 14,
+  },
+  headerRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    justifyContent: 'space-between' as const,
+    gap: 12,
+    marginBottom: 14,
+  },
+  headerCopy: {
+    flex: 1,
   },
   title: {
     ...t.heading,
@@ -279,7 +402,16 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     color: p.textSecondary,
     fontSize: 13,
     marginTop: 2,
-    marginBottom: 12,
+  },
+  closeIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 999,
+    backgroundColor: p.glassSurface,
+    borderWidth: 1,
+    borderColor: p.glassBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   input: {
     ...t.body,
@@ -298,6 +430,9 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     marginBottom: 12,
   },
   slotChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
@@ -358,20 +493,72 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     fontSize: 11,
     marginTop: 5,
   },
-  summary: {
-    ...t.bodyMedium,
-    color: p.textSecondary,
+  summaryRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    marginBottom: 8,
+  },
+  summaryLabel: {
+    ...t.label,
+    color: p.textPrimary,
+    fontSize: 13,
+  },
+  summaryHint: {
+    ...t.body,
+    color: p.textMuted,
     fontSize: 12,
-    marginBottom: 12,
+  },
+  selectedChipsRow: {
+    flexGrow: 0,
+    marginBottom: 10,
+  },
+  selectedChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
+    maxWidth: 150,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: p.secondarySoft,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
+    marginRight: 8,
+  },
+  selectedChipText: {
+    ...t.label,
+    color: p.secondaryLight,
+    fontSize: 12,
+    flexShrink: 1,
+  },
+  detailsToggle: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    paddingVertical: 10,
+    marginBottom: 4,
+  },
+  detailsToggleText: {
+    ...t.label,
+    color: p.textSecondary,
+    fontSize: 13,
+  },
+  detailsGroup: {
+    marginBottom: 6,
   },
   actions: {
     flexDirection: 'row' as const,
     gap: 10,
+    marginTop: 6,
+  },
+  btnDisabled: {
+    opacity: 0.45,
   },
   secondaryBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingVertical: 13,
+    borderRadius: 999,
     backgroundColor: p.glassElevated,
     borderWidth: 1,
     borderColor: p.glassBorderStrong,
@@ -384,8 +571,8 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   },
   primaryBtn: {
     flex: 1.3,
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingVertical: 13,
+    borderRadius: 999,
     backgroundColor: p.secondary,
     borderWidth: 1,
     borderColor: p.secondaryBorder,
@@ -395,15 +582,6 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     ...t.button,
     color: p.onSecondary,
     fontSize: 14,
-  },
-  closeBtn: {
-    alignItems: 'center' as const,
-    paddingVertical: 12,
-    marginTop: 4,
-  },
-  closeText: {
-    ...t.label,
-    color: p.textSecondary,
   },
 });
 

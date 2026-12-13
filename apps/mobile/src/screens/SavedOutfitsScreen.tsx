@@ -1,8 +1,8 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { PopulatedOutfit } from '@dripos/shared';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   Text,
@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ManualOutfitBuilderModal } from '../components/ManualOutfitBuilderModal';
 import { OutfitCollageCard } from '../components/OutfitCollageCard';
 import { WearHistoryList } from '../components/WearHistoryList';
+import { useDialog } from '../context/DialogContext';
 import {
   useDeleteOutfit,
   useRateOutfit,
@@ -27,6 +28,7 @@ type SavedTabMode = 'fits' | 'history';
 export function SavedOutfitsScreen() {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { alert } = useDialog();
   const [mode, setMode] = useState<SavedTabMode>('fits');
   const [builderVisible, setBuilderVisible] = useState(false);
 
@@ -40,24 +42,31 @@ export function SavedOutfitsScreen() {
   const handleWear = async (outfit: PopulatedOutfit) => {
     try {
       await wearMutation.mutateAsync(outfit.id);
-      Alert.alert('Logged', `Marked "${outfit.name}" as worn today.`);
+      alert('Logged', `Marked "${outfit.name}" as worn today.`, undefined, 'success');
     } catch (err) {
-      Alert.alert(
+      alert(
         'Error',
-        err instanceof Error ? err.message : 'Unable to log wear'
+        err instanceof Error ? err.message : 'Unable to log wear',
+        undefined,
+        'error'
       );
     }
   };
 
   const handleDelete = (outfit: PopulatedOutfit) => {
-    Alert.alert('Remove Saved Fit', `Remove "${outfit.name}" from saved looks?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: () => void deleteMutation.mutateAsync(outfit.id),
-      },
-    ]);
+    alert(
+      'Remove Saved Fit',
+      `Remove "${outfit.name}" from saved looks?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => void deleteMutation.mutateAsync(outfit.id),
+        },
+      ],
+      'warning'
+    );
   };
 
   return (
@@ -66,14 +75,19 @@ export function SavedOutfitsScreen() {
         <View style={styles.headerText}>
           <Text style={styles.title}>Saved Looks</Text>
           <Text style={styles.subtitle}>
-            {data ? `${data.total} saved outfits` : 'Your curated fits'}
+            {data
+              ? `${data.total} ${data.total === 1 ? 'saved outfit' : 'saved outfits'}`
+              : 'Your curated fits'}
           </Text>
         </View>
         <Pressable
           onPress={() => setBuilderVisible(true)}
           style={styles.buildBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Build Fit"
         >
-          <Text style={styles.buildBtnText}>+ Build Fit</Text>
+          <Ionicons name="add" size={16} color={palette.onSecondary} />
+          <Text style={styles.buildBtnText}>Build Fit</Text>
         </Pressable>
       </View>
 
@@ -81,7 +95,16 @@ export function SavedOutfitsScreen() {
         <Pressable
           onPress={() => setMode('fits')}
           style={[styles.segmentBtn, mode === 'fits' && styles.segmentActive]}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: mode === 'fits' }}
         >
+          <Ionicons
+            name="bookmark-outline"
+            size={15}
+            color={
+              mode === 'fits' ? palette.secondaryLight : palette.textSecondary
+            }
+          />
           <Text
             style={[
               styles.segmentText,
@@ -94,7 +117,18 @@ export function SavedOutfitsScreen() {
         <Pressable
           onPress={() => setMode('history')}
           style={[styles.segmentBtn, mode === 'history' && styles.segmentActive]}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: mode === 'history' }}
         >
+          <Ionicons
+            name="time-outline"
+            size={15}
+            color={
+              mode === 'history'
+                ? palette.secondaryLight
+                : palette.textSecondary
+            }
+          />
           <Text
             style={[
               styles.segmentText,
@@ -145,9 +179,15 @@ export function SavedOutfitsScreen() {
           )}
           ListEmptyComponent={
             <View style={styles.centered}>
+              <Ionicons
+                name="bookmark-outline"
+                size={32}
+                color={palette.textMuted}
+                style={styles.emptyIcon}
+              />
               <Text style={styles.emptyTitle}>No saved outfits yet</Text>
               <Text style={styles.emptySubtitle}>
-                Tap "+ Build Fit" above or open the Stylist tab to generate and
+                Tap "Build Fit" above or open the Stylist tab to generate and
                 save your favorite combinations.
               </Text>
             </View>
@@ -192,6 +232,9 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     marginTop: 2,
   },
   buildBtn: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
     backgroundColor: p.secondary,
     borderWidth: 1,
     borderColor: p.secondaryBorder,
@@ -208,15 +251,22 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     flexDirection: 'row' as const,
     marginHorizontal: 16,
     marginBottom: 12,
-    gap: 8,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 10,
+    padding: 4,
+    borderRadius: 999,
     backgroundColor: p.glassSurface,
     borderWidth: 1,
     borderColor: p.glassBorder,
+    gap: 4,
+  },
+  segmentBtn: {
+    flex: 1,
+    flexDirection: 'row' as const,
+    justifyContent: 'center' as const,
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'transparent',
     alignItems: 'center' as const,
   },
   segmentActive: {
@@ -234,7 +284,7 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   },
   listContent: {
     paddingHorizontal: 16,
-    paddingBottom: 24,
+    paddingBottom: 112,
   },
   centered: {
     flex: 1,
@@ -242,6 +292,9 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     justifyContent: 'center' as const,
     padding: 32,
     marginTop: 40,
+  },
+  emptyIcon: {
+    marginBottom: 10,
   },
   emptyTitle: {
     ...t.heading,

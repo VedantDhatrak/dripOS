@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useDialog } from '../../context/DialogContext';
 import type { GlobalPalette } from '../../theme/palette';
 import { useTheme, useThemedStyles } from '../../theme/ThemeProvider';
 import type { GlobalTypography } from '../../theme/typography';
@@ -32,22 +32,25 @@ export function OtpVerificationModal({
 }: OtpVerificationModalProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { alert } = useDialog();
   const [otp, setOtp] = useState('');
   const [resending, setResending] = useState(false);
 
   const handleVerify = async () => {
     const clean = otp.replace(/\D/g, '').slice(0, 6);
     if (clean.length !== 6) {
-      Alert.alert('Invalid Code', 'Enter the 6-digit OTP from your email.');
+      alert('Invalid Code', 'Enter the 6-digit OTP from your email.', undefined, 'error');
       return;
     }
     try {
       await onVerify(clean);
       setOtp('');
     } catch (err) {
-      Alert.alert(
+      alert(
         'Verification Failed',
-        err instanceof Error ? err.message : 'Unable to verify code'
+        err instanceof Error ? err.message : 'Unable to verify code',
+        undefined,
+        'error'
       );
     }
   };
@@ -56,11 +59,13 @@ export function OtpVerificationModal({
     setResending(true);
     try {
       await onResend();
-      Alert.alert('Code Sent', 'A new 6-digit OTP has been sent to your email.');
+      alert('Code Sent', 'A new 6-digit OTP has been sent to your email.', undefined, 'success');
     } catch (err) {
-      Alert.alert(
+      alert(
         'Resend Failed',
-        err instanceof Error ? err.message : 'Could not resend OTP'
+        err instanceof Error ? err.message : 'Could not resend OTP',
+        undefined,
+        'error'
       );
     } finally {
       setResending(false);
@@ -83,6 +88,8 @@ export function OtpVerificationModal({
             maxLength={6}
             placeholder="000000"
             placeholderTextColor={palette.textMuted}
+            textContentType="oneTimeCode"
+            autoComplete="one-time-code"
             style={styles.otpInput}
           />
 

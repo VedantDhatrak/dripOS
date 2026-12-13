@@ -11,15 +11,29 @@ export type AuthMode = 'signin' | 'signup';
 interface AuthWaveHeaderProps {
   mode: AuthMode;
   onToggleMode: () => void;
+  onSelectMode?: (mode: AuthMode) => void;
 }
 
-export function AuthWaveHeader({ mode, onToggleMode }: AuthWaveHeaderProps) {
+export function AuthWaveHeader({
+  mode,
+  onToggleMode,
+  onSelectMode,
+}: AuthWaveHeaderProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { width } = useWindowDimensions();
 
-  const headerHeight = 228;
-  const wavePath = `M 0 0 L ${width} 0 L ${width} ${headerHeight - 62} C ${width * 0.72} ${headerHeight - 92}, ${width * 0.62} ${headerHeight + 18}, ${width * 0.28} ${headerHeight - 10} C ${width * 0.14} ${headerHeight - 22}, ${width * 0.05} ${headerHeight - 44}, 0 ${headerHeight - 36} Z`;
+  const headerHeight = 196;
+  const wavePath = `M 0 0 L ${width} 0 L ${width} ${headerHeight - 54} C ${width * 0.72} ${headerHeight - 82}, ${width * 0.62} ${headerHeight + 16}, ${width * 0.28} ${headerHeight - 8} C ${width * 0.14} ${headerHeight - 20}, ${width * 0.05} ${headerHeight - 38}, 0 ${headerHeight - 32} Z`;
+
+  const handleSelect = (nextMode: AuthMode) => {
+    if (nextMode === mode) return;
+    if (onSelectMode) {
+      onSelectMode(nextMode);
+    } else {
+      onToggleMode();
+    }
+  };
 
   return (
     <View style={[styles.container, { height: headerHeight }]}>
@@ -45,20 +59,48 @@ export function AuthWaveHeader({ mode, onToggleMode }: AuthWaveHeaderProps) {
             <Text style={styles.brandText}>DripOS</Text>
           </View>
 
-          <Pressable onPress={onToggleMode} style={styles.switchBtn}>
-            <Ionicons
-              name="person-circle-outline"
-              size={20}
-              color={palette.onSecondary}
-            />
-            <Text style={styles.switchText}>
-              {mode === 'signin' ? 'Sign Up' : 'Sign In'}
-            </Text>
-          </Pressable>
+          <View style={styles.segmentWrap}>
+            <Pressable
+              onPress={() => handleSelect('signin')}
+              style={[
+                styles.segmentBtn,
+                mode === 'signin' && styles.segmentBtnActive,
+              ]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: mode === 'signin' }}
+            >
+              <Text
+                style={[
+                  styles.segmentText,
+                  mode === 'signin' && styles.segmentTextActive,
+                ]}
+              >
+                Sign In
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => handleSelect('signup')}
+              style={[
+                styles.segmentBtn,
+                mode === 'signup' && styles.segmentBtnActive,
+              ]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: mode === 'signup' }}
+            >
+              <Text
+                style={[
+                  styles.segmentText,
+                  mode === 'signup' && styles.segmentTextActive,
+                ]}
+              >
+                Sign Up
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         <Text style={styles.title}>
-          {mode === 'signin' ? 'Sign In' : 'Sign Up'}
+          {mode === 'signin' ? 'Welcome Back' : 'Create Account'}
         </Text>
       </SafeAreaView>
     </View>
@@ -103,25 +145,36 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     color: p.onSecondary,
     fontSize: 16,
   },
-  switchBtn: {
+  segmentWrap: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 6,
-    paddingHorizontal: 10,
+    backgroundColor: p.backdrop,
+    borderRadius: 999,
+    padding: 3,
+    gap: 2,
+  },
+  segmentBtn: {
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
   },
-  switchText: {
+  segmentBtnActive: {
+    backgroundColor: p.onSecondary,
+  },
+  segmentText: {
     ...t.button,
     color: p.onSecondary,
-    fontSize: 14,
+    fontSize: 12,
+  },
+  segmentTextActive: {
+    color: p.secondary,
   },
   title: {
     ...t.display,
     color: p.onSecondary,
-    fontSize: 34,
+    fontSize: 30,
     textAlign: 'center' as const,
-    marginTop: 22,
+    marginTop: 18,
   },
 });
 

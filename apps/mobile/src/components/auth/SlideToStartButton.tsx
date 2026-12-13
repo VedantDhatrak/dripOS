@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import {
   Animated,
   PanResponder,
@@ -27,13 +27,11 @@ export function SlideToStartButton({
 }: SlideToStartButtonProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [trackWidth, setTrackWidth] = useState(220);
   const translateX = useRef(new Animated.Value(0)).current;
   const maxSlideRef = useRef(150);
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const width = e.nativeEvent.layout.width;
-    setTrackWidth(width);
     maxSlideRef.current = Math.max(40, width - THUMB_SIZE - TRACK_PADDING * 2);
   };
 
@@ -67,14 +65,23 @@ export function SlideToStartButton({
   ).current;
 
   return (
-    <Pressable onPress={onComplete} style={styles.pressWrap}>
+    <Pressable
+      onPress={onComplete}
+      style={styles.pressWrap}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
       <GlassView variant="elevated" blur style={styles.track}>
         <View onLayout={handleLayout} style={styles.innerTrack}>
           <Animated.View
             {...panResponder.panHandlers}
             style={[styles.thumb, { transform: [{ translateX }] }]}
           >
-            <Ionicons name="play" size={18} color={palette.onSecondary} />
+            <Ionicons
+              name="arrow-forward"
+              size={18}
+              color={palette.onSecondary}
+            />
           </Animated.View>
 
           <Text style={styles.label}>{label}</Text>
@@ -98,7 +105,6 @@ export function SlideToStartButton({
           </View>
         </View>
       </GlassView>
-      {trackWidth < 0 ? null : null}
     </Pressable>
   );
 }

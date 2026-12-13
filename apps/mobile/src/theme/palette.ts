@@ -26,18 +26,18 @@ export interface GlobalColorSeed {
  * - `glassMorphism.enabled`: set `true` to activate or `false` to deactivate Glass Morphism
  */
 export const GLOBAL_COLOR_SEED: GlobalColorSeed = {
-  primary: '#050505',
-  secondary: '#173FAD',
-  tertiary: '#8D92A1',
+  primary: '#0B0A0B',
+  secondary: '#C6AF88',
+  tertiary: '#8E867B',
   glassMorphism: {
     enabled: true, // true = Glass Morphism active, false = solid tertiary surfaces
-    surfaceTint: '#FFFFFF',
-    surfaceOpacity: 0.06,
-    elevatedOpacity: 0.1,
-    barOpacity: 0.72,
-    borderTint: '#FFFFFF',
-    borderOpacity: 0.14,
-    borderStrongOpacity: 0.24,
+    surfaceTint: '#EFE9DF',
+    surfaceOpacity: 0.08,
+    elevatedOpacity: 0.96,
+    barOpacity: 0.95,
+    borderTint: '#D6C29F',
+    borderOpacity: 0.16,
+    borderStrongOpacity: 0.26,
     blurIntensity: 28,
     blurTint: 'dark',
   },
@@ -163,6 +163,8 @@ export function createGlobalPalette(
     0.5
   );
   const glassEnabled = seed.glassMorphism.enabled;
+  const smokedElevatedBase = mixHex(seed.primary, '#1E1B1D', 0.92);
+  const smokedBarBase = mixHex(seed.primary, '#151315', 0.92);
 
   return {
     primary: seed.primary,
@@ -171,7 +173,7 @@ export function createGlobalPalette(
     glassMorphism: seed.glassMorphism,
 
     primaryElevated: mixHex(seed.primary, '#FFFFFF', 0.05),
-    backdrop: withAlpha(seed.primary, 0.8),
+    backdrop: withAlpha(seed.primary, 0.88),
 
     secondaryLight,
     secondarySoft: withAlpha(seed.secondary, 0.22),
@@ -189,12 +191,12 @@ export function createGlobalPalette(
       : seed.tertiary,
     glassElevated: glassEnabled
       ? withAlpha(
-        seed.glassMorphism.surfaceTint,
+        smokedElevatedBase,
         seed.glassMorphism.elevatedOpacity
       )
       : tertiaryElevated,
     glassBar: glassEnabled
-      ? withAlpha(seed.primary, seed.glassMorphism.barOpacity)
+      ? withAlpha(smokedBarBase, seed.glassMorphism.barOpacity)
       : seed.tertiary,
     glassBorder: glassEnabled
       ? withAlpha(
@@ -212,9 +214,9 @@ export function createGlobalPalette(
       ? withAlpha(seed.glassMorphism.surfaceTint, 0.08)
       : withAlpha(seed.tertiary, 0.25),
 
-    textPrimary: '#F8FAFC',
-    textSecondary: '#A1A7B5',
-    textMuted: '#6B7280',
+    textPrimary: '#F5F0E8',
+    textSecondary: '#A69E92',
+    textMuted: '#726B62',
     white: '#FFFFFF',
 
     success: '#10B981',

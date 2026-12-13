@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useDialog } from '../../context/DialogContext';
 import { forgotPassword, resetPassword } from '../../lib/apiClient';
 import type { GlobalPalette } from '../../theme/palette';
 import { useTheme, useThemedStyles } from '../../theme/ThemeProvider';
@@ -29,12 +29,19 @@ export function ResetPasswordModal({
 }: ResetPasswordModalProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { alert } = useDialog();
 
   const [step, setStep] = useState<'email' | 'reset'>('email');
   const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (visible && initialEmail) {
+      setEmail(initialEmail);
+    }
+  }, [visible, initialEmail]);
 
   const resetAndClose = () => {
     setStep('email');
@@ -46,19 +53,21 @@ export function ResetPasswordModal({
   const handleSendOtp = async () => {
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail.includes('@')) {
-      Alert.alert('Invalid Email', 'Enter your account email address.');
+      alert('Invalid Email', 'Enter your account email address.', undefined, 'error');
       return;
     }
 
     setBusy(true);
     try {
       const res = await forgotPassword({ email: cleanEmail });
-      Alert.alert('Reset Code Sent', res.message);
+      alert('Reset Code Sent', res.message, undefined, 'success');
       setStep('reset');
     } catch (err) {
-      Alert.alert(
+      alert(
         'Error',
-        err instanceof Error ? err.message : 'Unable to send reset code'
+        err instanceof Error ? err.message : 'Unable to send reset code',
+        undefined,
+        'error'
       );
     } finally {
       setBusy(false);
@@ -69,11 +78,11 @@ export function ResetPasswordModal({
     const cleanEmail = email.trim().toLowerCase();
     const cleanOtp = otp.replace(/\D/g, '').slice(0, 6);
     if (cleanOtp.length !== 6) {
-      Alert.alert('Invalid Code', 'Enter the 6-digit OTP from your email.');
+      alert('Invalid Code', 'Enter the 6-digit OTP from your email.', undefined, 'error');
       return;
     }
     if (newPassword.length < 6) {
-      Alert.alert('Weak Password', 'New password must be at least 6 characters.');
+      alert('Weak Password', 'New password must be at least 6 characters.', undefined, 'error');
       return;
     }
 
@@ -84,13 +93,15 @@ export function ResetPasswordModal({
         otp: cleanOtp,
         newPassword,
       });
-      Alert.alert('Password Updated', res.message);
+      alert('Password Updated', res.message, undefined, 'success');
       onSuccess(cleanEmail);
       resetAndClose();
     } catch (err) {
-      Alert.alert(
+      alert(
         'Reset Failed',
-        err instanceof Error ? err.message : 'Could not reset password'
+        err instanceof Error ? err.message : 'Could not reset password',
+        undefined,
+        'error'
       );
     } finally {
       setBusy(false);

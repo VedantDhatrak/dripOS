@@ -1,4 +1,5 @@
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import {
   Platform,
@@ -20,9 +21,9 @@ interface GlassViewProps {
 }
 
 /**
- * Reusable Tertiary Glass Morphism surface.
- * Uses `BlurView` when `blur` is enabled (modals, bottom bar) and
- * lightweight translucent glass for high-FPS scrollable lists.
+ * Reusable Smoked Glass Morphism surface.
+ * Combines a high-contrast smoked base (preventing ugly text/photo bleed-through
+ * on Android modals) with a subtle top specular sheen and optional native iOS blur.
  */
 export function GlassView({
   children,
@@ -52,24 +53,50 @@ export function GlassView({
     borderColor,
     borderWidth: 1,
     overflow: 'hidden',
+    ...(variant === 'elevated'
+      ? {
+          shadowColor: '#000000',
+          shadowOffset: { width: 0, height: 12 },
+          shadowOpacity: 0.45,
+          shadowRadius: 24,
+          elevation: 16,
+        }
+      : null),
   };
 
-  if (blur && palette.glassMorphism.enabled) {
+  const showSheen =
+    palette.glassMorphism.enabled &&
+    (variant === 'elevated' || variant === 'card');
+
+  const sheenOverlay = showSheen ? (
+    <LinearGradient
+      pointerEvents="none"
+      colors={[palette.glassInnerHighlight, 'transparent']}
+      start={{ x: 0.5, y: 0 }}
+      end={{ x: 0.5, y: 0.45 }}
+      style={StyleSheet.absoluteFill}
+    />
+  ) : null;
+
+  if (blur && palette.glassMorphism.enabled && Platform.OS === 'ios') {
     return (
       <View style={[containerStyle, style]}>
         <BlurView
           intensity={palette.glassMorphism.blurIntensity}
           tint={palette.glassMorphism.blurTint}
-          experimentalBlurMethod={
-            Platform.OS === 'android' ? 'dimezisBlurView' : undefined
-          }
           style={StyleSheet.absoluteFill}
         />
+        {sheenOverlay}
         {children}
       </View>
     );
   }
 
-  return <View style={[containerStyle, style]}>{children}</View>;
+  return (
+    <View style={[containerStyle, style]}>
+      {sheenOverlay}
+      {children}
+    </View>
+  );
 }
 

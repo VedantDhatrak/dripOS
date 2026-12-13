@@ -56,15 +56,20 @@ export function CategoryFilterBar({
 const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   container: {
     flexGrow: 0,
+    flexShrink: 0,
     marginBottom: 12,
   },
   row: {
     paddingHorizontal: 16,
+    paddingVertical: 2,
+    alignItems: 'center' as const,
     gap: 8,
   },
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
+    minHeight: 34,
+    justifyContent: 'center' as const,
     borderRadius: 999,
     backgroundColor: p.glassSurface,
     borderWidth: 1,

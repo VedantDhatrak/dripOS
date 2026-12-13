@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import {
   GarmentCategorySchema,
   type ClothingItem,
@@ -6,16 +6,25 @@ import {
   type GarmentStatus,
 } from '@dripos/shared';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
+  Animated,
+  Dimensions,
+  Easing,
+  KeyboardAvoidingView,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
+  type LayoutChangeEvent,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useDialog } from '../context/DialogContext';
 import {
   useDeleteGarment,
   useGenerateCutout,
@@ -26,22 +35,48 @@ import { getMediaSource } from '../lib/apiClient';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
+import type { CardRect } from './GarmentCard';
 import { GlassView } from './GlassView';
 
 interface TagEditorModalProps {
   item: ClothingItem | null;
+  originRect?: CardRect | null;
   onClose: () => void;
 }
 
-export function TagEditorModal({ item, onClose }: TagEditorModalProps) {
+function getDomainLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+export function TagEditorModal({
+  item,
+  originRect,
+  onClose,
+}: TagEditorModalProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { alert } = useDialog();
+
+  const initialScreen = Dimensions.get('screen');
+  const [rootSize, setRootSize] = useState({
+    width: initialScreen.width,
+    height: initialScreen.height,
+  });
+
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
   const [category, setCategory] = useState<GarmentCategory>('top');
   const [primaryColor, setPrimaryColor] = useState('');
   const [fabricGuess, setFabricGuess] = useState('');
   const [status, setStatus] = useState<GarmentStatus>('active');
+  const [isEditing, setIsEditing] = useState(false);
+  const [closing, setClosing] = useState(false);
+
+  const progress = useRef(new Animated.Value(0)).current;
 
   const updateGarment = useUpdateGarment();
   const retagGarment = useRetagGarment();
@@ -56,12 +91,67 @@ export function TagEditorModal({ item, onClose }: TagEditorModalProps) {
       setPrimaryColor(item.tags.primaryColor);
       setFabricGuess(item.tags.fabricGuess);
       setStatus(item.status);
+      setIsEditing(false);
+      setClosing(false);
+
+      progress.setValue(0);
+      Animated.timing(progress, {
+        toValue: 1,
+        duration: 420,
+        easing: Easing.bezier(0.22, 1, 0.36, 1),
+        useNativeDriver: true,
+      }).start();
     }
-  }, [item]);
+  }, [item, progress]);
 
   if (!item) {
     return null;
   }
+
+  const handleRootLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (width > 0 && height > 0) {
+      setRootSize({ width, height });
+    }
+  };
+
+  const startRect: CardRect = originRect ?? {
+    x: 24,
+    y: rootSize.height * 0.25,
+    width: rootSize.width * 0.44,
+    height: 220,
+  };
+
+  const dx = startRect.x + startRect.width / 2 - rootSize.width / 2;
+  const dy = startRect.y + startRect.height / 2 - rootSize.height / 2;
+  const sx = Math.max(0.15, startRect.width / rootSize.width);
+  const sy = Math.max(0.15, startRect.height / rootSize.height);
+
+  const handleAnimatedClose = () => {
+    if (closing) return;
+    setClosing(true);
+    Animated.timing(progress, {
+      toValue: 0,
+      duration: 360,
+      easing: Easing.bezier(0.32, 0, 0.67, 0),
+      useNativeDriver: true,
+    }).start(() => {
+      onClose();
+    });
+  };
+
+  const handleToggleLaundry = async () => {
+    const nextStatus: GarmentStatus = status === 'active' ? 'laundry' : 'active';
+    setStatus(nextStatus);
+    try {
+      await updateGarment.mutateAsync({
+        id: item.id,
+        patch: { status: nextStatus },
+      });
+    } catch {
+      setStatus(status);
+    }
+  };
 
   const handleSave = async () => {
     try {
@@ -79,253 +169,689 @@ export function TagEditorModal({ item, onClose }: TagEditorModalProps) {
           userVerified: true,
         },
       });
-      onClose();
+      setIsEditing(false);
     } catch (err) {
-      Alert.alert(
+      alert(
         'Save Failed',
-        err instanceof Error ? err.message : 'Unable to update garment'
+        err instanceof Error ? err.message : 'Unable to update garment',
+        undefined,
+        'error'
       );
     }
   };
 
   const handleRetag = async () => {
     await retagGarment.mutateAsync(item.id);
-    onClose();
+    handleAnimatedClose();
   };
 
   const handleCutout = async () => {
     try {
       await generateCutout.mutateAsync(item.id);
-      onClose();
+      handleAnimatedClose();
     } catch (err) {
-      Alert.alert(
+      alert(
         'Cutout Failed',
-        err instanceof Error ? err.message : 'Unable to queue cutout'
+        err instanceof Error ? err.message : 'Unable to queue cutout',
+        undefined,
+        'error'
       );
     }
   };
 
   const handleDelete = () => {
-    Alert.alert('Remove Garment', `Delete "${item.name}" from your closet?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteGarment.mutateAsync(item.id);
-          onClose();
+    alert(
+      'Remove Garment',
+      `Delete "${item.name}" from your closet?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await deleteGarment.mutateAsync(item.id);
+            handleAnimatedClose();
+          },
         },
-      },
-    ]);
+      ],
+      'warning'
+    );
   };
 
+  const translateX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [dx, 0],
+  });
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [dy, 0],
+  });
+  const scaleX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [sx, 1],
+  });
+  const scaleY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [sy, 1],
+  });
+  const containerOpacity = progress.interpolate({
+    inputRange: [0, 0.08, 1],
+    outputRange: [0.35, 1, 1],
+  });
+  const backdropOpacity = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 1],
+  });
+  const detailOpacity = progress.interpolate({
+    inputRange: [0, 0.45, 1],
+    outputRange: [0, 0, 1],
+  });
+
+  const hasCutout = Boolean(item.media.cutoutUrl);
+  const imagePath =
+    item.media.cutoutUrl ?? item.media.thumbnailUrl ?? item.media.originalUrl;
+
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <GlassView variant="elevated" blur style={styles.sheet}>
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <View style={styles.topRow}>
-              <Image
-                source={getMediaSource(
-                  item.media.cutoutUrl ?? item.media.originalUrl
-                )}
-                style={styles.preview}
-                contentFit={item.media.cutoutUrl ? 'contain' : 'cover'}
-              />
-              <View style={styles.summaryBox}>
-                <Text style={styles.aiSummary}>{item.tags.aiSummary}</Text>
-                {item.ingestion.state === 'failed' && item.ingestion.error && (
-                  <Text style={styles.errorText}>
-                    Error: {item.ingestion.error}
-                  </Text>
-                )}
-                <Text style={styles.metaLine}>
-                  Formality {item.tags.formalityLevel}/5 • {item.tags.fit} •{' '}
-                  {item.tags.pattern}
-                </Text>
-                {item.source.url ? (
-                  <Pressable onPress={() => void Linking.openURL(item.source.url!)}>
-                    <Text numberOfLines={1} style={styles.sourceLink}>
-                      Link: {item.source.url}
-                    </Text>
-                  </Pressable>
-                ) : null}
-                <Pressable
-                  onPress={() =>
-                    setStatus(status === 'active' ? 'laundry' : 'active')
-                  }
-                  style={[
-                    styles.statusToggle,
-                    status === 'laundry' && styles.statusLaundry,
-                  ]}
-                >
-                  <Text style={styles.statusText}>
-                    {status === 'laundry' ? 'In Laundry (Tap if Clean)' : 'Active (Tap for Laundry)'}
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
+    <Modal
+      visible
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="none"
+      onRequestClose={handleAnimatedClose}
+    >
+      <View onLayout={handleRootLayout} style={styles.root}>
+        <Animated.View
+          style={[styles.backdrop, { opacity: backdropOpacity }]}
+        />
 
-            <Text style={styles.label}>Name</Text>
-            <TextInput value={name} onChangeText={setName} style={styles.input} />
-
-            <Text style={styles.label}>Brand</Text>
-            <TextInput
-              value={brand}
-              onChangeText={setBrand}
-              placeholder="Optional"
-              placeholderTextColor={palette.textMuted}
-              style={styles.input}
-            />
-
-            <Text style={styles.label}>Category</Text>
-            <View style={styles.chipWrap}>
-              {GarmentCategorySchema.options.map((cat) => (
-                <Pressable
-                  key={cat}
-                  onPress={() => setCategory(cat)}
-                  style={[styles.catChip, category === cat && styles.catChipActive]}
-                >
-                  <Text
-                    style={[
-                      styles.catText,
-                      category === cat && styles.catTextActive,
-                    ]}
-                  >
-                    {cat.replace('_', ' ')}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            <View style={styles.rowFields}>
-              <View style={styles.half}>
-                <Text style={styles.label}>Primary Color</Text>
-                <TextInput
-                  value={primaryColor}
-                  onChangeText={setPrimaryColor}
-                  style={styles.input}
-                />
-              </View>
-              <View style={styles.half}>
-                <Text style={styles.label}>Fabric</Text>
-                <TextInput
-                  value={fabricGuess}
-                  onChangeText={setFabricGuess}
-                  style={styles.input}
-                />
-              </View>
-            </View>
-
-            <View style={styles.actions}>
-              <Pressable onPress={() => void handleRetag()} style={styles.ghostBtn}>
-                <Text style={styles.ghostText}>Re-Tag AI</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleCutout()}
-                style={styles.ghostBtn}
+        <Animated.View
+          style={[
+            styles.expandingContainer,
+            {
+              opacity: containerOpacity,
+              transform: [
+                { translateX },
+                { translateY },
+                { scaleX },
+                { scaleY },
+              ],
+            },
+          ]}
+        >
+          <KeyboardAvoidingView
+            style={styles.flexOne}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.scrollContent}
+            >
+              <View
+                style={[styles.heroWrap, hasCutout && styles.heroWrapCutout]}
               >
-                <Text style={styles.ghostText}>
-                  {item.media.cutoutUrl ? 'Redo Cutout' : 'Cutout'}
-                </Text>
-              </Pressable>
-              <Pressable onPress={handleDelete} style={styles.deleteBtn}>
-                <Text style={styles.deleteText}>Delete</Text>
-              </Pressable>
-            </View>
+                <Image
+                  source={getMediaSource(imagePath)}
+                  style={styles.heroImage}
+                  contentFit={hasCutout ? 'contain' : 'cover'}
+                />
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['transparent', palette.primary]}
+                  start={{ x: 0.5, y: 0.45 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={styles.heroFade}
+                />
+                <Animated.View
+                  style={[styles.heroTopBar, { opacity: detailOpacity }]}
+                >
+                  <SafeAreaView edges={['top']} style={styles.safeTopBar}>
+                    <Pressable
+                      onPress={handleAnimatedClose}
+                      style={styles.circleBarBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="Back to Closet"
+                    >
+                      <Ionicons
+                        name="arrow-back"
+                        size={20}
+                        color={palette.textPrimary}
+                      />
+                    </Pressable>
+                    <View style={styles.topRightActions}>
+                      <Pressable
+                        onPress={() => setIsEditing((prev) => !prev)}
+                        style={[
+                          styles.circleBarBtn,
+                          isEditing && styles.circleBarBtnActive,
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Edit details"
+                      >
+                        <Ionicons
+                          name={isEditing ? 'close' : 'create-outline'}
+                          size={18}
+                          color={
+                            isEditing
+                              ? palette.secondaryLight
+                              : palette.textPrimary
+                          }
+                        />
+                      </Pressable>
+                      <Pressable
+                        disabled={deleteGarment.isPending}
+                        onPress={handleDelete}
+                        style={styles.circleDeleteBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Delete garment"
+                      >
+                        <Ionicons
+                          name="trash-outline"
+                          size={18}
+                          color={palette.danger}
+                        />
+                      </Pressable>
+                    </View>
+                  </SafeAreaView>
+                </Animated.View>
+              </View>
 
-            <View style={styles.footer}>
-              <Pressable onPress={onClose} style={styles.cancelBtn}>
-                <Text style={styles.cancelText}>Close</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleSave()}
-                style={styles.saveBtn}
+              <Animated.View
+                style={[styles.bodyContent, { opacity: detailOpacity }]}
               >
-                <Text style={styles.saveText}>
-                  {updateGarment.isPending ? 'Saving...' : 'Save Changes'}
-                </Text>
-              </Pressable>
-            </View>
-          </ScrollView>
-        </GlassView>
+                <View style={styles.titleSection}>
+                  <View style={styles.badgesRow}>
+                    <View style={styles.categoryPill}>
+                      <Text style={styles.categoryPillText}>
+                        {category.replace('_', ' ')}
+                      </Text>
+                    </View>
+                    {brand.trim().length > 0 && (
+                      <View style={styles.brandPill}>
+                        <Text style={styles.brandPillText}>{brand}</Text>
+                      </View>
+                    )}
+                    <Pressable
+                      onPress={() => void handleToggleLaundry()}
+                      style={[
+                        styles.statusToggle,
+                        status === 'laundry' && styles.statusLaundry,
+                      ]}
+                    >
+                      <Ionicons
+                        name={
+                          status === 'laundry'
+                            ? 'water-outline'
+                            : 'checkmark-circle-outline'
+                        }
+                        size={13}
+                        color={
+                          status === 'laundry'
+                            ? palette.warning
+                            : palette.success
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.statusText,
+                          status === 'laundry' && styles.statusTextLaundry,
+                        ]}
+                      >
+                        {status === 'laundry' ? 'In Laundry' : 'Active'}
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <Text style={styles.garmentTitle}>{name}</Text>
+                  <Text style={styles.aiSummary}>{item.tags.aiSummary}</Text>
+
+                  {item.ingestion.state === 'failed' &&
+                    item.ingestion.error && (
+                      <Text style={styles.errorText}>
+                        Error: {item.ingestion.error}
+                      </Text>
+                    )}
+                </View>
+
+                {!isEditing ? (
+                  <>
+                    <View style={styles.metaGrid}>
+                      <GlassView variant="card" style={styles.metaCard}>
+                        <Text style={styles.metaLabel}>COLOR</Text>
+                        <Text style={styles.metaValue}>{primaryColor}</Text>
+                      </GlassView>
+                      <GlassView variant="card" style={styles.metaCard}>
+                        <Text style={styles.metaLabel}>FORMALITY</Text>
+                        <Text style={styles.metaValue}>
+                          {item.tags.formalityLevel}/5 • {item.tags.fit}
+                        </Text>
+                      </GlassView>
+                    </View>
+
+                    <GlassView variant="card" style={styles.metaWideCard}>
+                      <View style={styles.metaWideCol}>
+                        <Text style={styles.metaLabel}>FABRIC & TEXTURE</Text>
+                        <Text style={styles.metaValue}>
+                          {fabricGuess} • {item.tags.pattern}
+                        </Text>
+                      </View>
+                      {item.source.url ? (
+                        <Pressable
+                          onPress={() => void Linking.openURL(item.source.url!)}
+                          style={styles.linkChip}
+                        >
+                          <Ionicons
+                            name="open-outline"
+                            size={13}
+                            color={palette.secondaryLight}
+                          />
+                          <Text style={styles.linkChipText}>
+                            {getDomainLabel(item.source.url)}
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </GlassView>
+
+                    <View style={styles.actions}>
+                      <Pressable
+                        disabled={retagGarment.isPending}
+                        onPress={() => void handleRetag()}
+                        style={styles.ghostBtn}
+                      >
+                        <Ionicons
+                          name="sparkles-outline"
+                          size={15}
+                          color={palette.secondaryLight}
+                        />
+                        <Text style={styles.ghostText}>
+                          {retagGarment.isPending ? 'Tagging...' : 'Re-Tag AI'}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        disabled={generateCutout.isPending}
+                        onPress={() => void handleCutout()}
+                        style={styles.ghostBtn}
+                      >
+                        <Ionicons
+                          name="cut-outline"
+                          size={15}
+                          color={palette.secondaryLight}
+                        />
+                        <Text style={styles.ghostText}>
+                          {generateCutout.isPending
+                            ? 'Queuing...'
+                            : item.media.cutoutUrl
+                              ? 'Redo Cutout'
+                              : 'Cutout'}
+                        </Text>
+                      </Pressable>
+                    </View>
+
+                    <Pressable
+                      onPress={() => setIsEditing(true)}
+                      style={styles.editPromptBtn}
+                    >
+                      <Ionicons
+                        name="create-outline"
+                        size={16}
+                        color={palette.textPrimary}
+                      />
+                      <Text style={styles.editPromptText}>
+                        Edit Garment Details
+                      </Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <GlassView variant="card" style={styles.editCard}>
+                    <Text style={styles.label}>Name</Text>
+                    <TextInput
+                      value={name}
+                      onChangeText={setName}
+                      style={styles.input}
+                    />
+
+                    <Text style={styles.label}>Brand</Text>
+                    <TextInput
+                      value={brand}
+                      onChangeText={setBrand}
+                      placeholder="Optional"
+                      placeholderTextColor={palette.textMuted}
+                      style={styles.input}
+                    />
+
+                    <Text style={styles.label}>Category</Text>
+                    <View style={styles.chipWrap}>
+                      {GarmentCategorySchema.options.map((cat) => (
+                        <Pressable
+                          key={cat}
+                          onPress={() => setCategory(cat)}
+                          style={[
+                            styles.catChip,
+                            category === cat && styles.catChipActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.catText,
+                              category === cat && styles.catTextActive,
+                            ]}
+                          >
+                            {cat.replace('_', ' ')}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+
+                    <Text style={styles.label}>Primary Color</Text>
+                    <TextInput
+                      value={primaryColor}
+                      onChangeText={setPrimaryColor}
+                      style={styles.input}
+                    />
+
+                    <Text style={styles.label}>Fabric</Text>
+                    <TextInput
+                      value={fabricGuess}
+                      onChangeText={setFabricGuess}
+                      style={styles.input}
+                    />
+
+                    <View style={styles.editFooter}>
+                      <Pressable
+                        onPress={() => setIsEditing(false)}
+                        style={styles.cancelEditBtn}
+                      >
+                        <Text style={styles.cancelEditText}>Cancel</Text>
+                      </Pressable>
+                      <Pressable
+                        disabled={updateGarment.isPending}
+                        onPress={() => void handleSave()}
+                        style={styles.saveBtn}
+                      >
+                        <Text style={styles.saveText}>
+                          {updateGarment.isPending ? 'Saving...' : 'Save Changes'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </GlassView>
+                )}
+              </Animated.View>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
 const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
-  backdrop: {
+  root: {
     flex: 1,
+  },
+  flexOne: {
+    flex: 1,
+  },
+  backdrop: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: p.backdrop,
-    justifyContent: 'flex-end' as const,
   },
-  sheet: {
-    maxHeight: '88%' as const,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
-    borderBottomWidth: 0,
+  expandingContainer: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: p.primary,
+    overflow: 'hidden' as const,
   },
-  topRow: {
+  scrollContent: {
+    paddingBottom: 56,
+  },
+  heroWrap: {
+    width: '100%' as const,
+    height: 310,
+    backgroundColor: p.primaryElevated,
+    position: 'relative' as const,
+  },
+  heroWrapCutout: {
+    backgroundColor: p.glassSurface,
+    paddingTop: 54,
+    paddingBottom: 16,
+  },
+  heroImage: {
+    width: '100%' as const,
+    height: '100%' as const,
+  },
+  heroFade: {
+    position: 'absolute' as const,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 90,
+  },
+  heroTopBar: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  safeTopBar: {
     flexDirection: 'row' as const,
-    gap: 14,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  topRightActions: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 8,
+  },
+  circleBarBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    backgroundColor: p.glassBar,
+    borderWidth: 1,
+    borderColor: p.glassBorderStrong,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  circleBarBtnActive: {
+    backgroundColor: p.secondarySoft,
+    borderColor: p.secondaryBorder,
+  },
+  circleDeleteBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    backgroundColor: p.dangerSoft,
+    borderWidth: 1,
+    borderColor: p.dangerBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  bodyContent: {
+    paddingHorizontal: 18,
+    marginTop: -12,
+  },
+  titleSection: {
     marginBottom: 16,
   },
-  preview: {
-    width: 96,
-    height: 112,
-    borderRadius: 12,
-    backgroundColor: p.primaryElevated,
+  badgesRow: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    alignItems: 'center' as const,
+    gap: 8,
+    marginBottom: 10,
   },
-  summaryBox: {
-    flex: 1,
-    justifyContent: 'space-between' as const,
-  },
-  aiSummary: {
-    ...t.body,
-    color: p.textPrimary,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  errorText: {
-    ...t.body,
-    color: p.danger,
-    fontSize: 12,
-    marginTop: 4,
-  },
-  metaLine: {
-    ...t.bodyMedium,
-    color: p.textSecondary,
-    fontSize: 12,
-    textTransform: 'capitalize' as const,
-    marginTop: 4,
-  },
-  sourceLink: {
-    ...t.label,
-    color: p.secondaryLight,
-    fontSize: 11,
-    marginTop: 4,
-    textDecorationLine: 'underline' as const,
-  },
-  statusToggle: {
-    marginTop: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
+  categoryPill: {
     backgroundColor: p.secondarySoft,
     borderWidth: 1,
     borderColor: p.secondaryBorder,
-    alignSelf: 'flex-start' as const,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  categoryPillText: {
+    ...t.button,
+    color: p.secondaryLight,
+    fontSize: 11,
+    textTransform: 'uppercase' as const,
+  },
+  brandPill: {
+    backgroundColor: p.glassSurface,
+    borderWidth: 1,
+    borderColor: p.glassBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  brandPillText: {
+    ...t.label,
+    color: p.textSecondary,
+    fontSize: 11,
+  },
+  statusToggle: {
+    marginLeft: 'auto' as const,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: p.successSoft,
+    borderWidth: 1,
+    borderColor: p.successBorder,
   },
   statusLaundry: {
     backgroundColor: p.warningSoft,
     borderColor: p.warningBorder,
   },
   statusText: {
+    ...t.button,
+    color: p.success,
+    fontSize: 11,
+  },
+  statusTextLaundry: {
+    color: p.warning,
+  },
+  garmentTitle: {
+    ...t.display,
+    color: p.textPrimary,
+    fontSize: 22,
+    lineHeight: 28,
+    marginBottom: 6,
+  },
+  aiSummary: {
+    ...t.body,
+    color: p.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  errorText: {
+    ...t.body,
+    color: p.danger,
+    fontSize: 12,
+    marginTop: 6,
+  },
+  metaGrid: {
+    flexDirection: 'row' as const,
+    gap: 10,
+    marginBottom: 10,
+  },
+  metaCard: {
+    flex: 1,
+    borderRadius: 14,
+    padding: 13,
+  },
+  metaWideCard: {
+    borderRadius: 14,
+    padding: 13,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: 10,
+    marginBottom: 14,
+  },
+  metaWideCol: {
+    flex: 1,
+  },
+  metaLabel: {
+    ...t.button,
+    color: p.textMuted,
+    fontSize: 10,
+    letterSpacing: 0.9,
+    marginBottom: 4,
+  },
+  metaValue: {
     ...t.label,
     color: p.textPrimary,
+    fontSize: 14,
+    textTransform: 'capitalize' as const,
+  },
+  linkChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
+    backgroundColor: p.secondarySoft,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  linkChipText: {
+    ...t.label,
+    color: p.secondaryLight,
     fontSize: 11,
+  },
+  actions: {
+    flexDirection: 'row' as const,
+    gap: 10,
+    marginBottom: 12,
+  },
+  ghostBtn: {
+    flex: 1,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
+    backgroundColor: p.secondarySoft,
+  },
+  ghostText: {
+    ...t.label,
+    color: p.secondaryLight,
+    fontSize: 13,
+  },
+  editPromptBtn: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 999,
+    backgroundColor: p.glassElevated,
+    borderWidth: 1,
+    borderColor: p.glassBorderStrong,
+  },
+  editPromptText: {
+    ...t.button,
+    color: p.textPrimary,
+    fontSize: 14,
+  },
+  editCard: {
+    borderRadius: 16,
+    padding: 16,
   },
   label: {
     ...t.label,
@@ -339,9 +865,9 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     color: p.textPrimary,
     borderWidth: 1,
     borderColor: p.glassBorder,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     marginBottom: 12,
     fontSize: 14,
   },
@@ -352,8 +878,8 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     marginBottom: 14,
   },
   catChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 999,
     backgroundColor: p.glassSurface,
     borderWidth: 1,
@@ -373,69 +899,37 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     ...t.button,
     color: p.onSecondary,
   },
-  rowFields: {
+  editFooter: {
     flexDirection: 'row' as const,
     gap: 10,
-  },
-  half: {
-    flex: 1,
-  },
-  actions: {
-    flexDirection: 'row' as const,
-    justifyContent: 'space-between' as const,
     marginTop: 4,
-    marginBottom: 14,
   },
-  ghostBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+  cancelEditBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 999,
+    backgroundColor: p.glassSurface,
     borderWidth: 1,
-    borderColor: p.secondaryBorder,
-    backgroundColor: p.secondarySoft,
+    borderColor: p.glassBorder,
+    alignItems: 'center' as const,
   },
-  ghostText: {
-    ...t.label,
-    color: p.secondaryLight,
-    fontSize: 13,
-  },
-  deleteBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: p.dangerBorder,
-    backgroundColor: p.dangerSoft,
-  },
-  deleteText: {
-    ...t.label,
-    color: p.danger,
-    fontSize: 13,
-  },
-  footer: {
-    flexDirection: 'row' as const,
-    justifyContent: 'flex-end' as const,
-    gap: 10,
-  },
-  cancelBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  cancelText: {
+  cancelEditText: {
     ...t.label,
     color: p.textSecondary,
+    fontSize: 14,
   },
   saveBtn: {
+    flex: 1.5,
     backgroundColor: p.secondary,
     borderWidth: 1,
     borderColor: p.secondaryBorder,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 10,
+    paddingVertical: 13,
+    borderRadius: 999,
+    alignItems: 'center' as const,
   },
   saveText: {
     ...t.button,
     color: p.onSecondary,
+    fontSize: 14,
   },
 });
-

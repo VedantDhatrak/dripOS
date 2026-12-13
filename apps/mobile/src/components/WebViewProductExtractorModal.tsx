@@ -2,12 +2,12 @@ import { File, Paths } from 'expo-file-system';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   Text,
   View,
 } from 'react-native';
+import { useDialog } from '../context/DialogContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { GlobalPalette } from '../theme/palette';
@@ -114,6 +114,7 @@ export function WebViewProductExtractorModal({
 }: WebViewProductExtractorModalProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { alert } = useDialog();
   const webViewRef = useRef<WebView<{}>>(null);
   const [downloading, setDownloading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
@@ -161,11 +162,13 @@ export function WebViewProductExtractorModal({
       });
     } catch (err) {
       setDownloading(false);
-      Alert.alert(
+      alert(
         'Grab Failed',
         err instanceof Error
           ? err.message
-          : 'Could not download product image. Try taking a screenshot instead.'
+          : 'Could not download product image. Try taking a screenshot instead.',
+        undefined,
+        'error'
       );
     }
   };

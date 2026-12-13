@@ -4,9 +4,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AddItemSheet } from './src/components/AddItemSheet';
 import { AmbientBackdrop } from './src/components/AmbientBackdrop';
 import { BottomTabBar, type AppTab } from './src/components/BottomTabBar';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { DialogProvider } from './src/context/DialogContext';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { ClosetScreen } from './src/screens/ClosetScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
@@ -29,6 +31,7 @@ function AppShell() {
   const { isAuthenticated, isRestoring } = useAuth();
   const [authStep, setAuthStep] = useState<'landing' | 'auth'>('landing');
   const [activeTab, setActiveTab] = useState<AppTab>('closet');
+  const [addVisible, setAddVisible] = useState(false);
 
   if (isRestoring) {
     return null;
@@ -50,7 +53,15 @@ function AppShell() {
         {activeTab === 'saved' && <SavedOutfitsScreen />}
         {activeTab === 'insights' && <InsightsScreen />}
       </View>
-      <BottomTabBar activeTab={activeTab} onSelect={setActiveTab} />
+      <BottomTabBar
+        activeTab={activeTab}
+        onSelect={setActiveTab}
+        onAddPress={() => setAddVisible(true)}
+      />
+      <AddItemSheet
+        visible={addVisible}
+        onClose={() => setAddVisible(false)}
+      />
     </>
   );
 }
@@ -65,14 +76,16 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AuthProvider>
-          <QueryClientProvider client={queryClient}>
-            <AmbientBackdrop>
-              <AppShell />
-            </AmbientBackdrop>
-            <StatusBar style="light" />
-          </QueryClientProvider>
-        </AuthProvider>
+        <DialogProvider>
+          <AuthProvider>
+            <QueryClientProvider client={queryClient}>
+              <AmbientBackdrop>
+                <AppShell />
+              </AmbientBackdrop>
+              <StatusBar style="light" />
+            </QueryClientProvider>
+          </AuthProvider>
+        </DialogProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

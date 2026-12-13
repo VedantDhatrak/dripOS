@@ -1,9 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -20,6 +19,7 @@ import {
 import { OtpVerificationModal } from '../components/auth/OtpVerificationModal';
 import { ResetPasswordModal } from '../components/auth/ResetPasswordModal';
 import { useAuth } from '../context/AuthContext';
+import { useDialog } from '../context/DialogContext';
 import { ApiRequestError } from '../lib/apiClient';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
@@ -32,6 +32,7 @@ interface AuthScreenProps {
 export function AuthScreen({ onBack }: AuthScreenProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { alert } = useDialog();
   const { signIn, signUp, verifySignUpOtp, resendSignUpOtp, isSubmitting } =
     useAuth();
 
@@ -41,8 +42,20 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [focusedField, setFocusedField] = useState<
+    'name' | 'email' | 'password' | 'confirm' | null
+  >(null);
   const [pendingOtpEmail, setPendingOtpEmail] = useState<string | null>(null);
   const [resetModalVisible, setResetModalVisible] = useState(false);
+
+  const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const confirmRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  const passwordMismatch =
+    mode === 'signup' &&
+    confirmPassword.length > 0 &&
+    password !== confirmPassword;
 
   const handleSubmit = async () => {
     try {
@@ -50,7 +63,7 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
         await signIn({ email, password });
       } else {
         if (password !== confirmPassword) {
-          Alert.alert('Mismatch', 'Passwords do not match.');
+          alert('Mismatch', 'Passwords do not match.', undefined, 'error');
           return;
         }
         const { email: pendingEmail } = await signUp({ name, email, password });
@@ -67,9 +80,11 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
         return;
       }
 
-      Alert.alert(
+      alert(
         mode === 'signin' ? 'Sign In Failed' : 'Sign Up Failed',
-        err instanceof Error ? err.message : 'Please check your details.'
+        err instanceof Error ? err.message : 'Please check your details.',
+        undefined,
+        'error'
       );
     }
   };
@@ -84,6 +99,7 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
         onToggleMode={() =>
           setMode((prev) => (prev === 'signin' ? 'signup' : 'signin'))
         }
+        onSelectMode={setMode}
       />
 
       <ScrollView
@@ -100,7 +116,16 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
               placeholder="Alex Mercer"
               placeholderTextColor={palette.textMuted}
               autoCapitalize="words"
-              style={styles.input}
+              textContentType="name"
+              autoComplete="name"
+              returnKeyType="next"
+              onFocus={() => setFocusedField('name')}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={() => emailRef.current?.focus()}
+              style={[
+                styles.input,
+                focusedField === 'name' && styles.inputFocused,
+              ]}
             />
           </View>
         )}
@@ -108,6 +133,7 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
         <View style={styles.fieldGroup}>
           <Text style={styles.label}>Email</Text>
           <TextInput
+            ref={emailRef}
             value={email}
             onChangeText={setEmail}
             placeholder="you@example.com"
@@ -115,25 +141,56 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
-            style={styles.input}
+            textContentType="emailAddress"
+            autoComplete="email"
+            returnKeyType="next"
+            onFocus={() => setFocusedField('email')}
+            onBlur={() => setFocusedField(null)}
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            style={[
+              styles.input,
+              focusedField === 'email' && styles.inputFocused,
+            ]}
           />
         </View>
 
         <View style={styles.fieldGroup}>
           <Text style={styles.label}>Password</Text>
-          <View style={styles.passwordWrap}>
+          <View
+            style={[
+              styles.passwordWrap,
+              focusedField === 'password' && styles.inputFocused,
+            ]}
+          >
             <TextInput
+              ref={passwordRef}
               value={password}
               onChangeText={setPassword}
               placeholder="••••••••"
               placeholderTextColor={palette.textMuted}
               secureTextEntry={!showPassword}
               autoCapitalize="none"
+              textContentType={mode === 'signin' ? 'password' : 'newPassword'}
+              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+              returnKeyType={mode === 'signup' ? 'next' : 'done'}
+              onFocus={() => setFocusedField('password')}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={() => {
+                if (mode === 'signup') {
+                  confirmRef.current?.focus();
+                } else {
+                  void handleSubmit();
+                }
+              }}
               style={styles.passwordInput}
             />
             <Pressable
               onPress={() => setShowPassword((prev) => !prev)}
               style={styles.eyeBtn}
+              accessibilityRole="button"
+              accessibilityLabel={
+                showPassword ? 'Hide password' : 'Show password'
+              }
             >
               <Ionicons
                 name={showPassword ? 'eye-off-outline' : 'eye-outline'}
@@ -148,14 +205,28 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Confirm Password</Text>
             <TextInput
+              ref={confirmRef}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               placeholder="••••••••"
               placeholderTextColor={palette.textMuted}
               secureTextEntry={!showPassword}
               autoCapitalize="none"
-              style={styles.input}
+              textContentType="newPassword"
+              autoComplete="new-password"
+              returnKeyType="done"
+              onFocus={() => setFocusedField('confirm')}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={() => void handleSubmit()}
+              style={[
+                styles.input,
+                focusedField === 'confirm' && styles.inputFocused,
+                passwordMismatch && styles.inputError,
+              ]}
             />
+            {passwordMismatch && (
+              <Text style={styles.errorText}>Passwords do not match</Text>
+            )}
           </View>
         )}
 
@@ -202,7 +273,7 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
           </LinearGradient>
         </Pressable>
 
-        <AuthProviderButtons />
+        <AuthProviderButtons mode={mode} />
 
         <Pressable onPress={onBack} style={styles.backLink}>
           <Text style={styles.backText}>Back to Welcome</Text>
@@ -268,6 +339,20 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     color: p.textPrimary,
     fontSize: 15,
     textAlign: 'center' as const,
+  },
+  inputFocused: {
+    borderColor: p.secondaryBorder,
+    backgroundColor: p.glassElevated,
+  },
+  inputError: {
+    borderColor: p.dangerBorder,
+  },
+  errorText: {
+    ...t.bodyMedium,
+    color: p.danger,
+    fontSize: 12,
+    textAlign: 'center' as const,
+    marginTop: 6,
   },
   passwordWrap: {
     flexDirection: 'row' as const,

@@ -1,43 +1,30 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { HydratedOutfitItem } from '@dripos/shared';
 import { Image } from 'expo-image';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import { getMediaSource } from '../lib/apiClient';
 import type { GlobalPalette } from '../theme/palette';
-import { useThemedStyles } from '../theme/ThemeProvider';
+import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
 import { GlassView } from './GlassView';
 
 interface CollageTileProps {
   item: HydratedOutfitItem;
-  size?: 'large' | 'small';
+  style?: ViewStyle;
 }
 
-function CollageTile({ item, size = 'large' }: CollageTileProps) {
+function CollageTile({ item, style }: CollageTileProps) {
   const styles = useThemedStyles(createStyles);
   const hasCutout = Boolean(item.cutoutUrl);
   const imagePath = item.cutoutUrl ?? item.thumbnailUrl ?? item.originalUrl;
   return (
-    <View
-      style={[
-        styles.tile,
-        size === 'small' && styles.tileSmall,
-        hasCutout && styles.tileCutout,
-      ]}
-    >
+    <View style={[styles.tile, hasCutout && styles.tileCutout, style]}>
       <Image
         source={getMediaSource(imagePath)}
         style={styles.tileImage}
         contentFit={hasCutout ? 'contain' : 'cover'}
         transition={150}
       />
-      <View style={styles.tileOverlay}>
-        <Text numberOfLines={1} style={styles.tileSlot}>
-          {item.slot.replace('_', ' ')}
-        </Text>
-        <Text numberOfLines={1} style={styles.tileName}>
-          {item.name}
-        </Text>
-      </View>
     </View>
   );
 }
@@ -75,13 +62,15 @@ export function OutfitCollageCard({
   onDelete,
   busy,
 }: OutfitCollageCardProps) {
+  const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const upperSlots = hydratedItems.filter((i) =>
-    ['outerwear', 'top', 'one_piece'].includes(i.slot)
-  );
-  const lowerSlots = hydratedItems.filter((i) =>
-    ['bottom', 'footwear', 'accessory'].includes(i.slot)
-  );
+
+  const primaryItem =
+    hydratedItems.find((i) =>
+      ['one_piece', 'top', 'outerwear'].includes(i.slot)
+    ) ?? hydratedItems[0];
+  const secondaryItems = hydratedItems.filter((i) => i !== primaryItem);
+  const rightStack = secondaryItems.slice(0, 2);
 
   return (
     <GlassView variant="card" style={styles.card}>
@@ -97,30 +86,46 @@ export function OutfitCollageCard({
         )}
       </View>
 
-      <View style={styles.collage}>
-        {upperSlots.length > 0 && (
-          <View style={styles.row}>
-            {upperSlots.map((item) => (
-              <CollageTile key={`${item.itemId}-${item.slot}`} item={item} />
-            ))}
-          </View>
-        )}
-        {lowerSlots.length > 0 && (
-          <View style={styles.row}>
-            {lowerSlots.map((item) => (
-              <CollageTile
-                key={`${item.itemId}-${item.slot}`}
-                item={item}
-                size="small"
-              />
-            ))}
-          </View>
-        )}
-      </View>
+      {primaryItem ? (
+        <View style={styles.bentoGrid}>
+          <CollageTile
+            item={primaryItem}
+            style={
+              rightStack.length === 0
+                ? styles.heroSingle
+                : rightStack.length === 1
+                  ? styles.heroHalf
+                  : styles.heroBento
+            }
+          />
+          {rightStack.length === 1 && (
+            <CollageTile item={rightStack[0]} style={styles.heroHalf} />
+          )}
+          {rightStack.length >= 2 && (
+            <View style={styles.rightCol}>
+              <CollageTile item={rightStack[0]} style={styles.rightTile} />
+              <CollageTile item={rightStack[1]} style={styles.rightTile} />
+            </View>
+          )}
+        </View>
+      ) : null}
 
       <Text style={styles.note}>{stylistNote}</Text>
       {colorHarmonyNote ? (
-        <Text style={styles.colorNote}>Palette: {colorHarmonyNote}</Text>
+        <View style={styles.harmonyPill}>
+          <Text style={styles.colorNote}>{colorHarmonyNote}</Text>
+          <View style={styles.harmonyDots}>
+            <View
+              style={[styles.dot, { backgroundColor: palette.secondary }]}
+            />
+            <View
+              style={[styles.dot, { backgroundColor: palette.secondaryLight }]}
+            />
+            <View
+              style={[styles.dot, { backgroundColor: palette.tertiary }]}
+            />
+          </View>
+        </View>
       ) : null}
 
       <View style={styles.actions}>
@@ -130,7 +135,12 @@ export function OutfitCollageCard({
             onPress={onSave}
             style={[styles.primaryBtn, isSaved && styles.savedBtn]}
           >
-            <Text style={styles.primaryText}>
+            <Ionicons
+              name={isSaved ? 'checkmark' : 'bookmark-outline'}
+              size={15}
+              color={isSaved ? palette.secondaryLight : palette.onSecondary}
+            />
+            <Text style={[styles.primaryText, isSaved && styles.savedText]}>
               {isSaved ? 'Saved' : 'Save Fit'}
             </Text>
           </Pressable>
@@ -142,34 +152,62 @@ export function OutfitCollageCard({
             onPress={onWear}
             style={styles.primaryBtn}
           >
-            <Text style={styles.primaryText}>I Wore This</Text>
+            <Text style={styles.primaryText}>Log Wear</Text>
           </Pressable>
         )}
 
-        {onLike && (
-          <Pressable
-            disabled={busy}
-            onPress={onLike}
-            style={[styles.iconBtn, rating === 1 && styles.likedBtn]}
-          >
-            <Text style={styles.iconText}>Like</Text>
-          </Pressable>
-        )}
+        {(onLike || onDislike || onDelete) && (
+          <View style={styles.secondaryActions}>
+            {onLike && (
+              <Pressable
+                disabled={busy}
+                onPress={onLike}
+                style={[styles.iconBtn, rating === 1 && styles.likedBtn]}
+                accessibilityRole="button"
+                accessibilityLabel="Like outfit"
+              >
+                <Ionicons
+                  name={rating === 1 ? 'heart' : 'heart-outline'}
+                  size={17}
+                  color={rating === 1 ? palette.danger : palette.textPrimary}
+                />
+              </Pressable>
+            )}
 
-        {onDislike && (
-          <Pressable
-            disabled={busy}
-            onPress={onDislike}
-            style={[styles.iconBtn, rating === -1 && styles.dislikedBtn]}
-          >
-            <Text style={styles.iconText}>Skip</Text>
-          </Pressable>
-        )}
+            {onDislike && (
+              <Pressable
+                disabled={busy}
+                onPress={onDislike}
+                style={[styles.iconBtn, rating === -1 && styles.dislikedBtn]}
+                accessibilityRole="button"
+                accessibilityLabel="Dislike outfit"
+              >
+                <Ionicons
+                  name={rating === -1 ? 'thumbs-down' : 'thumbs-down-outline'}
+                  size={16}
+                  color={
+                    rating === -1 ? palette.danger : palette.textSecondary
+                  }
+                />
+              </Pressable>
+            )}
 
-        {onDelete && (
-          <Pressable disabled={busy} onPress={onDelete} style={styles.deleteBtn}>
-            <Text style={styles.deleteText}>Remove</Text>
-          </Pressable>
+            {onDelete && (
+              <Pressable
+                disabled={busy}
+                onPress={onDelete}
+                style={styles.deleteBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Delete outfit"
+              >
+                <Ionicons
+                  name="trash-outline"
+                  size={16}
+                  color={palette.danger}
+                />
+              </Pressable>
+            )}
+          </View>
         )}
       </View>
     </GlassView>
@@ -178,7 +216,7 @@ export function OutfitCollageCard({
 
 const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   card: {
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
     marginBottom: 14,
   },
@@ -195,7 +233,7 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   title: {
     ...t.heading,
     color: p.textPrimary,
-    fontSize: 17,
+    fontSize: 18,
   },
   occasion: {
     ...t.label,
@@ -216,54 +254,45 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     color: p.secondaryLight,
     fontSize: 11,
   },
-  collage: {
+  bentoGrid: {
+    flexDirection: 'row' as const,
     gap: 8,
     marginBottom: 12,
   },
-  row: {
-    flexDirection: 'row' as const,
-    gap: 8,
-  },
   tile: {
-    flex: 1,
-    height: 150,
-    borderRadius: 12,
+    borderRadius: 14,
     overflow: 'hidden' as const,
     backgroundColor: p.primaryElevated,
     borderWidth: 1,
     borderColor: p.glassBorder,
   },
-  tileSmall: {
-    height: 118,
-  },
   tileCutout: {
-    backgroundColor: p.glassElevated,
+    backgroundColor: p.glassSurface,
     padding: 8,
-    paddingBottom: 34,
   },
   tileImage: {
     width: '100%' as const,
     height: '100%' as const,
   },
-  tileOverlay: {
-    position: 'absolute' as const,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: p.backdrop,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+  heroSingle: {
+    flex: 1,
+    height: 220,
   },
-  tileSlot: {
-    ...t.button,
-    color: p.secondaryLight,
-    fontSize: 10,
-    textTransform: 'uppercase' as const,
+  heroHalf: {
+    flex: 1,
+    height: 196,
   },
-  tileName: {
-    ...t.label,
-    color: p.textPrimary,
-    fontSize: 12,
+  heroBento: {
+    flex: 1.45,
+    height: 224,
+  },
+  rightCol: {
+    flex: 1,
+    gap: 8,
+    height: 224,
+  },
+  rightTile: {
+    flex: 1,
   },
   note: {
     ...t.body,
@@ -271,25 +300,57 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     fontSize: 13,
     lineHeight: 19,
   },
+  harmonyPill: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    alignSelf: 'flex-start' as const,
+    gap: 8,
+    backgroundColor: p.glassSurface,
+    borderWidth: 1,
+    borderColor: p.glassBorder,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    marginTop: 10,
+  },
   colorNote: {
-    ...t.bodyMedium,
+    ...t.label,
     color: p.textSecondary,
-    fontSize: 12,
-    marginTop: 4,
+    fontSize: 11,
+  },
+  harmonyDots: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 4,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 999,
   },
   actions: {
     flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
+    alignItems: 'center' as const,
     gap: 8,
     marginTop: 14,
   },
+  secondaryActions: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 8,
+  },
   primaryBtn: {
+    flex: 1,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 6,
     backgroundColor: p.secondary,
     borderWidth: 1,
     borderColor: p.secondaryBorder,
     paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
+    paddingVertical: 11,
+    borderRadius: 999,
   },
   savedBtn: {
     backgroundColor: p.secondarySoft,
@@ -298,40 +359,37 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   primaryText: {
     ...t.button,
     color: p.onSecondary,
-    fontSize: 13,
+    fontSize: 14,
+  },
+  savedText: {
+    color: p.secondaryLight,
   },
   iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
     backgroundColor: p.glassElevated,
     borderWidth: 1,
     borderColor: p.glassBorder,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 10,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   likedBtn: {
-    borderColor: p.successBorder,
-    backgroundColor: p.successSoft,
+    borderColor: p.dangerBorder,
+    backgroundColor: p.dangerSoft,
   },
   dislikedBtn: {
     borderColor: p.dangerBorder,
     backgroundColor: p.dangerSoft,
   },
-  iconText: {
-    ...t.label,
-    color: p.textPrimary,
-    fontSize: 13,
-  },
   deleteBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: p.dangerBorder,
     backgroundColor: p.dangerSoft,
-  },
-  deleteText: {
-    ...t.label,
-    color: p.danger,
-    fontSize: 13,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
 });

@@ -1,9 +1,9 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { GeneratedOutfitResult } from '@dripos/shared';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GapSuggestionCard } from '../components/GapSuggestionCard';
 import { GlassView } from '../components/GlassView';
 import { OutfitCollageCard } from '../components/OutfitCollageCard';
+import { useDialog } from '../context/DialogContext';
 import {
   useClosetStats,
   useGapAnalysis,
@@ -28,6 +29,7 @@ import type { GlobalTypography } from '../theme/typography';
 export function InsightsScreen() {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { alert } = useDialog();
   const {
     data: stats,
     isLoading: statsLoading,
@@ -57,15 +59,19 @@ export function InsightsScreen() {
       });
       setRescueFits(res.outfits);
       if (res.outfits.length === 0) {
-        Alert.alert(
+        alert(
           'No Rescue Fits Found',
-          'Add more complementary pieces or try clearing old skipped fits.'
+          'Add more complementary pieces or try clearing old skipped fits.',
+          undefined,
+          'warning'
         );
       }
     } catch (err) {
-      Alert.alert(
+      alert(
         'Rescue Error',
-        err instanceof Error ? err.message : 'Could not style unpaired items'
+        err instanceof Error ? err.message : 'Could not style unpaired items',
+        undefined,
+        'error'
       );
     }
   };
@@ -86,9 +92,11 @@ export function InsightsScreen() {
       setSavedSignatures((prev) => new Set(prev).add(draft.itemSignature));
       void refetchStats();
     } catch (err) {
-      Alert.alert(
+      alert(
         'Save Failed',
-        err instanceof Error ? err.message : 'Unable to save outfit'
+        err instanceof Error ? err.message : 'Unable to save outfit',
+        undefined,
+        'error'
       );
     }
   };
@@ -116,33 +124,73 @@ export function InsightsScreen() {
         {statsLoading ? (
           <ActivityIndicator color={palette.secondaryLight} style={styles.loader} />
         ) : stats ? (
-          <View style={styles.statsGrid}>
-            <GlassView variant="card" style={styles.statBox}>
-              <Text style={styles.statNum}>{stats.totalActive}</Text>
-              <Text style={styles.statLabel}>Active</Text>
+          <View style={styles.statsWrap}>
+            <GlassView variant="card" style={styles.heroStatCard}>
+              <View style={styles.heroStatTop}>
+                <View>
+                  <Text style={styles.heroStatLabel}>WARDROBE UTILIZATION</Text>
+                  <Text style={styles.heroStatSub}>
+                    Percentage of active pieces worn or styled
+                  </Text>
+                </View>
+                <Text style={styles.heroStatNum}>
+                  {stats.utilizationPercent}%
+                </Text>
+              </View>
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${Math.max(
+                        4,
+                        Math.min(100, stats.utilizationPercent)
+                      )}%`,
+                    },
+                  ]}
+                />
+              </View>
             </GlassView>
-            <GlassView variant="card" style={styles.statBox}>
-              <Text style={styles.statNum}>{stats.unpairedCount}</Text>
-              <Text style={styles.statLabel}>Unpaired</Text>
-            </GlassView>
-            <GlassView variant="card" style={styles.statBox}>
-              <Text style={styles.statNum}>{stats.totalSavedOutfits}</Text>
-              <Text style={styles.statLabel}>Saved Fits</Text>
-            </GlassView>
-            <GlassView variant="card" style={styles.statBox}>
-              <Text style={styles.statNum}>{stats.utilizationPercent}%</Text>
-              <Text style={styles.statLabel}>Utilized</Text>
-            </GlassView>
+
+            <View style={styles.statsGrid}>
+              <GlassView variant="card" style={styles.statBox}>
+                <Text style={styles.statNum}>{stats.totalActive}</Text>
+                <Text style={styles.statLabel}>Active</Text>
+              </GlassView>
+              <GlassView variant="card" style={styles.statBox}>
+                <Text style={styles.statNum}>{stats.unpairedCount}</Text>
+                <Text style={styles.statLabel}>Unpaired</Text>
+              </GlassView>
+              <GlassView variant="card" style={styles.statBox}>
+                <Text style={styles.statNum}>{stats.totalSavedOutfits}</Text>
+                <Text style={styles.statLabel}>Saved Fits</Text>
+              </GlassView>
+            </View>
           </View>
         ) : null}
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Rescue Lonely Clothes</Text>
           <Pressable
-            disabled={generateRescue.isPending}
+            disabled={
+              generateRescue.isPending ||
+              !stats ||
+              stats.neglectedItems.length === 0
+            }
             onPress={() => void handleRescueUnpaired()}
-            style={styles.actionChip}
+            style={[
+              styles.actionChip,
+              (!stats || stats.neglectedItems.length === 0) &&
+                styles.actionChipDisabled,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Style Unpaired Clothes"
           >
+            <Ionicons
+              name="sparkles-outline"
+              size={14}
+              color={palette.onSecondary}
+            />
             <Text style={styles.actionChipText}>
               {generateRescue.isPending ? 'Styling...' : 'Style Unpaired'}
             </Text>
@@ -156,7 +204,7 @@ export function InsightsScreen() {
             style={styles.lonelyRow}
           >
             {stats.neglectedItems.map((item) => (
-              <View key={item.id} style={styles.lonelyCard}>
+              <GlassView key={item.id} variant="card" style={styles.lonelyCard}>
                 <Image
                   source={getMediaSource(item.thumbnailUrl ?? item.originalUrl)}
                   style={styles.lonelyImg}
@@ -165,13 +213,20 @@ export function InsightsScreen() {
                 <Text numberOfLines={1} style={styles.lonelyName}>
                   {item.name}
                 </Text>
-              </View>
+              </GlassView>
             ))}
           </ScrollView>
         ) : (
-          <Text style={styles.muted}>
-            All your active garments have been paired or worn!
-          </Text>
+          <GlassView variant="card" style={styles.infoCard}>
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={18}
+              color={palette.success}
+            />
+            <Text style={styles.infoCardText}>
+              All your active garments have been paired or worn!
+            </Text>
+          </GlassView>
         )}
 
         {rescueFits.map((draft) => (
@@ -193,7 +248,7 @@ export function InsightsScreen() {
             <Text style={styles.sectionTitle}>Top 3 Smart Buys</Text>
             {gapData ? (
               <Text style={styles.cacheHint}>
-                {gapData.cached ? 'Cached report' : `Fresh via ${gapData.modelUsed}`}
+                {gapData.cached ? 'Updated recently' : 'Freshly analyzed'}
               </Text>
             ) : null}
           </View>
@@ -201,7 +256,14 @@ export function InsightsScreen() {
             disabled={refreshGap.isPending}
             onPress={() => void refreshGap.mutateAsync()}
             style={styles.actionChip}
+            accessibilityRole="button"
+            accessibilityLabel="Refresh Smart Buys"
           >
+            <Ionicons
+              name="refresh-outline"
+              size={14}
+              color={palette.onSecondary}
+            />
             <Text style={styles.actionChipText}>
               {refreshGap.isPending ? 'Analyzing...' : 'Refresh'}
             </Text>
@@ -211,11 +273,13 @@ export function InsightsScreen() {
         {gapLoading ? (
           <ActivityIndicator color={palette.secondaryLight} style={styles.loader} />
         ) : gapError ? (
-          <Text style={styles.muted}>
-            {gapError instanceof Error
-              ? gapError.message
-              : 'Upload garments to unlock gap suggestions.'}
-          </Text>
+          <GlassView variant="card" style={styles.infoCard}>
+            <Text style={styles.infoCardText}>
+              {gapError instanceof Error
+                ? gapError.message
+                : 'Upload garments to unlock gap suggestions.'}
+            </Text>
+          </GlassView>
         ) : gapData?.report.suggestions.length ? (
           gapData.report.suggestions.map((suggestion, idx) => (
             <GapSuggestionCard
@@ -225,7 +289,11 @@ export function InsightsScreen() {
             />
           ))
         ) : (
-          <Text style={styles.muted}>No purchase gaps identified yet.</Text>
+          <GlassView variant="card" style={styles.infoCard}>
+            <Text style={styles.infoCardText}>
+              No purchase gaps identified yet.
+            </Text>
+          </GlassView>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -239,7 +307,7 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   },
   content: {
     padding: 16,
-    paddingBottom: 32,
+    paddingBottom: 112,
   },
   title: {
     ...t.display,
@@ -256,10 +324,52 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   loader: {
     marginVertical: 18,
   },
+  statsWrap: {
+    gap: 10,
+    marginBottom: 22,
+  },
+  heroStatCard: {
+    borderRadius: 16,
+    padding: 15,
+    gap: 12,
+  },
+  heroStatTop: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: 12,
+  },
+  heroStatLabel: {
+    ...t.button,
+    color: p.textMuted,
+    fontSize: 10,
+    letterSpacing: 1,
+  },
+  heroStatSub: {
+    ...t.body,
+    color: p.textSecondary,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  heroStatNum: {
+    ...t.display,
+    color: p.secondaryLight,
+    fontSize: 28,
+  },
+  progressTrack: {
+    height: 7,
+    borderRadius: 999,
+    backgroundColor: p.glassSurface,
+    overflow: 'hidden' as const,
+  },
+  progressFill: {
+    height: '100%' as const,
+    borderRadius: 999,
+    backgroundColor: p.secondaryLight,
+  },
   statsGrid: {
     flexDirection: 'row' as const,
     gap: 8,
-    marginBottom: 22,
   },
   statBox: {
     flex: 1,
@@ -297,12 +407,18 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     marginTop: 2,
   },
   actionChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
     backgroundColor: p.secondary,
     borderWidth: 1,
     borderColor: p.secondaryBorder,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
+  },
+  actionChipDisabled: {
+    opacity: 0.45,
   },
   actionChipText: {
     ...t.button,
@@ -314,28 +430,38 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     marginBottom: 16,
   },
   lonelyCard: {
-    width: 92,
+    width: 102,
+    borderRadius: 14,
+    padding: 6,
     marginRight: 10,
   },
   lonelyImg: {
-    width: 92,
+    width: '100%' as const,
     height: 98,
-    borderRadius: 12,
-    backgroundColor: p.glassSurface,
-    borderWidth: 1,
-    borderColor: p.glassBorder,
-    marginBottom: 5,
+    borderRadius: 10,
+    backgroundColor: p.primaryElevated,
+    marginBottom: 6,
   },
   lonelyName: {
     ...t.label,
     color: p.textPrimary,
     fontSize: 11,
+    paddingHorizontal: 2,
   },
-  muted: {
+  infoCard: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 10,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+  },
+  infoCardText: {
     ...t.body,
+    flex: 1,
     color: p.textSecondary,
     fontSize: 13,
-    marginBottom: 16,
+    lineHeight: 18,
   },
 });
 

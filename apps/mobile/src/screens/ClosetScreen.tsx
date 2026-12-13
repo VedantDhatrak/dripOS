@@ -10,15 +10,15 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AddItemSheet } from '../components/AddItemSheet';
 import { ApiSettingsModal } from '../components/ApiSettingsModal';
 import {
   CategoryFilterBar,
   type ClosetFilter,
 } from '../components/CategoryFilterBar';
-import { GarmentCard } from '../components/GarmentCard';
+import { GarmentCard, type CardRect } from '../components/GarmentCard';
 import { TagEditorModal } from '../components/TagEditorModal';
 import { getApiSettings } from '../config/apiConfig';
+import { useAuth } from '../context/AuthContext';
 import { useWardrobeItems } from '../hooks/useWardrobe';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
@@ -28,13 +28,28 @@ import { ProfileScreen } from './ProfileScreen';
 export function ClosetScreen() {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { user } = useAuth();
   const [filter, setFilter] = useState<ClosetFilter>('all');
+
+  const initials = (() => {
+    const source = (user?.name || user?.email || 'DO').trim();
+    const parts = source.split(/\s+/);
+    if (parts.length >= 2) {
+      return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`.toUpperCase();
+    }
+    return source.slice(0, 2).toUpperCase();
+  })();
   const [searchQuery, setSearchQuery] = useState('');
-  const [addVisible, setAddVisible] = useState(false);
   const [profileVisible, setProfileVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
-  const [editingItem, setEditingItem] = useState<ClothingItem | null>(null);
+  const [editingState, setEditingState] = useState<{
+    item: ClothingItem;
+    originRect: CardRect;
+  } | null>(null);
   const [manualRefreshing, setManualRefreshing] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  const hasActiveFilter = filter !== 'all' || searchQuery.trim().length > 0;
 
   const queryFilters = useMemo<Partial<ListItemsQuery>>(() => {
     const next: Partial<ListItemsQuery> = { limit: 40 };
@@ -69,28 +84,57 @@ export function ClosetScreen() {
         <View>
           <Text style={styles.title}>DripOS Closet</Text>
           <Text style={styles.subtitle}>
-            {data ? `${data.total} pieces` : 'Phase 1 • Smart Wardrobe'}
+            {data
+              ? `${data.total} ${data.total === 1 ? 'piece' : 'pieces'}`
+              : 'Smart Wardrobe'}
           </Text>
         </View>
         <Pressable
           onPress={() => setProfileVisible(true)}
           style={styles.profileBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Open Profile"
         >
-          <Ionicons
-            name="person-circle-outline"
-            size={24}
-            color={palette.secondaryLight}
-          />
+          <Text style={styles.profileInitials}>{initials}</Text>
         </Pressable>
       </View>
 
-      <TextInput
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        placeholder="Search by color, fabric, or name..."
-        placeholderTextColor={palette.textMuted}
-        style={styles.searchInput}
-      />
+      <View
+        style={[
+          styles.searchWrap,
+          searchFocused && styles.searchWrapFocused,
+        ]}
+      >
+        <Ionicons
+          name="search-outline"
+          size={18}
+          color={searchFocused ? palette.secondaryLight : palette.textMuted}
+        />
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search by color, fabric, or name..."
+          placeholderTextColor={palette.textMuted}
+          returnKeyType="search"
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
+          style={styles.searchInput}
+        />
+        {searchQuery.length > 0 && (
+          <Pressable
+            onPress={() => setSearchQuery('')}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+          >
+            <Ionicons
+              name="close-circle"
+              size={18}
+              color={palette.textMuted}
+            />
+          </Pressable>
+        )}
+      </View>
 
       <CategoryFilterBar selected={filter} onSelect={setFilter} />
 
@@ -127,27 +171,51 @@ export function ClosetScreen() {
           onRefresh={() => void handleManualRefresh()}
           contentContainerStyle={styles.gridContent}
           renderItem={({ item }) => (
-            <GarmentCard item={item} onPress={setEditingItem} />
+            <GarmentCard
+              item={item}
+              onPress={(pressedItem, originRect) =>
+                setEditingState({ item: pressedItem, originRect })
+              }
+            />
           )}
           ListEmptyComponent={
             <View style={styles.centered}>
-              <Text style={styles.emptyTitle}>Your closet is empty</Text>
-              <Text style={styles.infoText}>
-                Tap "+ Add Garment" to snap or upload your first piece.
+              <Ionicons
+                name={hasActiveFilter ? 'search-outline' : 'shirt-outline'}
+                size={32}
+                color={palette.textMuted}
+                style={styles.emptyIcon}
+              />
+              <Text style={styles.emptyTitle}>
+                {hasActiveFilter
+                  ? 'No matching pieces'
+                  : 'Your closet is empty'}
               </Text>
+              <Text style={styles.infoText}>
+                {hasActiveFilter
+                  ? 'Try clearing your search or switching category filters.'
+                  : 'Tap "+" below to snap or upload your first piece.'}
+              </Text>
+              {hasActiveFilter && (
+                <Pressable
+                  onPress={() => {
+                    setFilter('all');
+                    setSearchQuery('');
+                  }}
+                  style={styles.clearFiltersBtn}
+                >
+                  <Text style={styles.clearFiltersText}>Clear Filters</Text>
+                </Pressable>
+              )}
             </View>
           }
         />
       )}
 
-      <Pressable onPress={() => setAddVisible(true)} style={styles.fab}>
-        <Text style={styles.fabText}>+ Add Garment</Text>
-      </Pressable>
-
-      <AddItemSheet visible={addVisible} onClose={() => setAddVisible(false)} />
       <TagEditorModal
-        item={editingItem}
-        onClose={() => setEditingItem(null)}
+        item={editingState?.item ?? null}
+        originRect={editingState?.originRect ?? null}
+        onClose={() => setEditingState(null)}
       />
       <ProfileScreen
         visible={profileVisible}
@@ -193,12 +261,19 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     borderRadius: 999,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    backgroundColor: p.glassSurface,
+    backgroundColor: p.secondarySoft,
     borderWidth: 1,
-    borderColor: p.glassBorder,
+    borderColor: p.secondaryBorder,
   },
-  searchInput: {
-    ...t.body,
+  profileInitials: {
+    ...t.button,
+    color: p.secondaryLight,
+    fontSize: 13,
+  },
+  searchWrap: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 8,
     marginHorizontal: 16,
     marginBottom: 12,
     backgroundColor: p.glassSurface,
@@ -206,13 +281,21 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     borderColor: p.glassBorder,
     borderRadius: 12,
     paddingHorizontal: 14,
+  },
+  searchWrapFocused: {
+    borderColor: p.secondaryBorder,
+    backgroundColor: p.glassElevated,
+  },
+  searchInput: {
+    ...t.body,
+    flex: 1,
     paddingVertical: 10,
     color: p.textPrimary,
     fontSize: 14,
   },
   gridContent: {
     paddingHorizontal: 10,
-    paddingBottom: 96,
+    paddingBottom: 112,
   },
   centered: {
     flex: 1,
@@ -221,11 +304,28 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     padding: 28,
     marginTop: 40,
   },
+  emptyIcon: {
+    marginBottom: 10,
+  },
   emptyTitle: {
     ...t.heading,
     color: p.textPrimary,
     fontSize: 17,
     marginBottom: 6,
+  },
+  clearFiltersBtn: {
+    marginTop: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: p.secondarySoft,
+    borderWidth: 1,
+    borderColor: p.secondaryBorder,
+  },
+  clearFiltersText: {
+    ...t.button,
+    color: p.secondaryLight,
+    fontSize: 13,
   },
   errorTitle: {
     ...t.heading,
@@ -274,23 +374,6 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   configText: {
     ...t.label,
     color: p.textPrimary,
-  },
-  fab: {
-    position: 'absolute' as const,
-    right: 20,
-    bottom: 24,
-    backgroundColor: p.secondary,
-    borderWidth: 1,
-    borderColor: p.secondaryBorder,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderRadius: 999,
-    elevation: 6,
-  },
-  fabText: {
-    ...t.button,
-    color: p.onSecondary,
-    fontSize: 15,
   },
 });
 

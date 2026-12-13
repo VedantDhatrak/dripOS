@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -12,6 +11,7 @@ import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { GlassView } from '../components/GlassView';
 import { getApiSettings } from '../config/apiConfig';
 import { useAuth } from '../context/AuthContext';
+import { useDialog } from '../context/DialogContext';
 import { useClosetStats } from '../hooks/useInsights';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
@@ -39,20 +39,29 @@ export function ProfileScreen({
 }: ProfileScreenProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { alert } = useDialog();
   const { user, signOut } = useAuth();
   const { data: stats } = useClosetStats();
 
   const initials = getInitials(user?.name, user?.email);
 
   const handlePlaceholder = (title: string) => {
-    Alert.alert(
+    alert(
       title,
-      'This profile section is UI-only in Part-A and will connect in Part-B.'
+      'This preference section is coming in an upcoming update.',
+      undefined,
+      'info'
     );
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       <AmbientBackdrop>
         <SafeAreaView style={styles.safeArea}>
           <View style={styles.topBar}>
@@ -122,6 +131,9 @@ export function ProfileScreen({
                     Smart Casual, Streetwear & Minimalist
                   </Text>
                 </View>
+                <View style={styles.soonBadge}>
+                  <Text style={styles.soonText}>SOON</Text>
+                </View>
                 <Ionicons
                   name="chevron-forward"
                   size={16}
@@ -145,8 +157,11 @@ export function ProfileScreen({
                 <View style={styles.menuTextWrap}>
                   <Text style={styles.menuTitle}>Theme & Typography</Text>
                   <Text style={styles.menuSub}>
-                    Global 3-Color Palette • Space Grotesk
+                    Dark Glass • Space Grotesk
                   </Text>
+                </View>
+                <View style={styles.soonBadge}>
+                  <Text style={styles.soonText}>SOON</Text>
                 </View>
                 <Ionicons
                   name="chevron-forward"
@@ -351,6 +366,20 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     color: p.textSecondary,
     fontSize: 12,
     marginTop: 1,
+  },
+  soonBadge: {
+    backgroundColor: p.glassSurface,
+    borderWidth: 1,
+    borderColor: p.glassBorder,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  soonText: {
+    ...t.button,
+    color: p.textMuted,
+    fontSize: 9,
+    letterSpacing: 0.8,
   },
   divider: {
     height: 1,

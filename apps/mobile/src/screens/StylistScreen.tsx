@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import type {
   GeneratedOutfitResult,
   Season,
@@ -6,7 +7,6 @@ import type {
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   Text,
@@ -15,7 +15,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AnchorPickerModal } from '../components/AnchorPickerModal';
+import { GlassView } from '../components/GlassView';
 import { OutfitCollageCard } from '../components/OutfitCollageCard';
+import { useDialog } from '../context/DialogContext';
 import { useGenerateOutfits, useSaveOutfit } from '../hooks/useOutfits';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
@@ -55,6 +57,7 @@ const VIBE_OPTIONS: Array<{ value: StyleVibe | undefined; label: string }> = [
 export function StylistScreen() {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { alert } = useDialog();
   const [occasion, setOccasion] = useState('Anything / Everyday');
   const [weather, setWeather] = useState<Season | undefined>(undefined);
   const [vibe, setVibe] = useState<StyleVibe | undefined>(undefined);
@@ -64,6 +67,7 @@ export function StylistScreen() {
   const [drafts, setDrafts] = useState<GeneratedOutfitResult[]>([]);
   const [fallbackNote, setFallbackNote] = useState<string | undefined>(undefined);
   const [savedSignatures, setSavedSignatures] = useState<Set<string>>(new Set());
+  const [occasionFocused, setOccasionFocused] = useState(false);
 
   const generateMutation = useGenerateOutfits();
   const saveMutation = useSaveOutfit();
@@ -93,15 +97,19 @@ export function StylistScreen() {
       setDrafts(res.outfits);
       setFallbackNote(res.usedFallback ? res.fallbackReason : undefined);
       if (res.outfits.length === 0) {
-        Alert.alert(
+        alert(
           'No New Outfits Found',
-          'You may have already saved or skipped all combinations for your current items. Try adding more pieces or clearing filters.'
+          'You may have already saved or skipped all combinations for your current items. Try adding more pieces or clearing filters.',
+          undefined,
+          'warning'
         );
       }
     } catch (err) {
-      Alert.alert(
+      alert(
         'Stylist Error',
-        err instanceof Error ? err.message : 'Could not generate outfits'
+        err instanceof Error ? err.message : 'Could not generate outfits',
+        undefined,
+        'error'
       );
     }
   };
@@ -132,130 +140,203 @@ export function StylistScreen() {
         );
       }
     } catch (err) {
-      Alert.alert(
+      alert(
         'Save Failed',
-        err instanceof Error ? err.message : 'Unable to save outfit'
+        err instanceof Error ? err.message : 'Unable to save outfit',
+        undefined,
+        'error'
       );
     }
   };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={styles.title}>AI Fashion Stylist</Text>
         <Text style={styles.subtitle}>
           Generates validated outfits strictly from your active wardrobe.
         </Text>
 
-        <TextInput
-          value={occasion}
-          onChangeText={setOccasion}
-          placeholder="Occasion (e.g. Anything, Rainy Friday, Date)"
-          placeholderTextColor={palette.textMuted}
-          style={styles.input}
-        />
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-          {OCCASION_PRESETS.map((preset) => (
-            <Pressable
-              key={preset}
-              onPress={() => setOccasion(preset)}
-              style={[styles.chip, occasion === preset && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, occasion === preset && styles.chipTextActive]}>
-                {preset}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-          {WEATHER_OPTIONS.map((opt) => (
-            <Pressable
-              key={opt.label}
-              onPress={() => setWeather(opt.value)}
-              style={[styles.chip, weather === opt.value && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, weather === opt.value && styles.chipTextActive]}>
-                {opt.label}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-          {VIBE_OPTIONS.map((opt) => (
-            <Pressable
-              key={opt.label}
-              onPress={() => setVibe(opt.value)}
-              style={[styles.chip, vibe === opt.value && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, vibe === opt.value && styles.chipTextActive]}>
-                {opt.label}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        <View style={styles.modeRow}>
-          <Pressable
-            onPress={() => setMatchMode('flexible')}
-            style={[styles.modeChip, matchMode === 'flexible' && styles.modeChipActive]}
+        <GlassView variant="card" style={styles.controlsCard}>
+          <Text style={styles.sectionLabel}>OCCASION</Text>
+          <View
+            style={[
+              styles.inputWrap,
+              occasionFocused && styles.inputWrapFocused,
+            ]}
           >
-            <Text
-              style={[
-                styles.modeText,
-                matchMode === 'flexible' && styles.modeTextActive,
-              ]}
-            >
-              Match Anything (Flexible)
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setMatchMode('strict')}
-            style={[styles.modeChip, matchMode === 'strict' && styles.modeChipActive]}
-          >
-            <Text
-              style={[
-                styles.modeText,
-                matchMode === 'strict' && styles.modeTextActive,
-              ]}
-            >
-              Strict Filters
-            </Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.ctaRow}>
-          <Pressable
-            onPress={() => setAnchorModalOpen(true)}
-            style={styles.anchorBtn}
-          >
-            <Text style={styles.anchorText}>
-              {anchorIds.length > 0
-                ? `${anchorIds.length} Anchor Selected`
-                : 'Pick Anchor Piece'}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            disabled={generateMutation.isPending}
-            onPress={() => void handleGenerate()}
-            style={styles.generateBtn}
-          >
-            {generateMutation.isPending ? (
-              <ActivityIndicator color={palette.onSecondary} />
-            ) : (
-              <Text style={styles.generateText}>Generate Outfits</Text>
+            <TextInput
+              value={occasion}
+              onChangeText={setOccasion}
+              placeholder="Occasion (e.g. Anything, Rainy Friday, Date)"
+              placeholderTextColor={palette.textMuted}
+              returnKeyType="done"
+              onFocus={() => setOccasionFocused(true)}
+              onBlur={() => setOccasionFocused(false)}
+              style={styles.input}
+            />
+            {occasion.length > 0 && (
+              <Pressable
+                onPress={() => setOccasion('')}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Clear occasion"
+              >
+                <Ionicons
+                  name="close-circle"
+                  size={17}
+                  color={palette.textMuted}
+                />
+              </Pressable>
             )}
-          </Pressable>
-        </View>
+          </View>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+            {OCCASION_PRESETS.map((preset) => (
+              <Pressable
+                key={preset}
+                onPress={() => setOccasion(preset)}
+                style={[styles.chip, occasion === preset && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, occasion === preset && styles.chipTextActive]}>
+                  {preset}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+
+          <Text style={styles.sectionLabel}>WEATHER</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+            {WEATHER_OPTIONS.map((opt) => (
+              <Pressable
+                key={opt.label}
+                onPress={() => setWeather(opt.value)}
+                style={[styles.chip, weather === opt.value && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, weather === opt.value && styles.chipTextActive]}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+
+          <Text style={styles.sectionLabel}>STYLE VIBE</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+            {VIBE_OPTIONS.map((opt) => (
+              <Pressable
+                key={opt.label}
+                onPress={() => setVibe(opt.value)}
+                style={[styles.chip, vibe === opt.value && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, vibe === opt.value && styles.chipTextActive]}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+
+          <View style={styles.modeRow}>
+            <Pressable
+              onPress={() => setMatchMode('flexible')}
+              style={[styles.modeChip, matchMode === 'flexible' && styles.modeChipActive]}
+            >
+              <Text
+                style={[
+                  styles.modeText,
+                  matchMode === 'flexible' && styles.modeTextActive,
+                ]}
+              >
+                Match Anything (Flexible)
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setMatchMode('strict')}
+              style={[styles.modeChip, matchMode === 'strict' && styles.modeChipActive]}
+            >
+              <Text
+                style={[
+                  styles.modeText,
+                  matchMode === 'strict' && styles.modeTextActive,
+                ]}
+              >
+                Strict Filters
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.ctaRow}>
+            <Pressable
+              onPress={() => setAnchorModalOpen(true)}
+              style={[
+                styles.anchorBtn,
+                anchorIds.length > 0 && styles.anchorBtnActive,
+              ]}
+            >
+              <Ionicons
+                name="pin-outline"
+                size={16}
+                color={
+                  anchorIds.length > 0
+                    ? palette.secondaryLight
+                    : palette.textPrimary
+                }
+              />
+              <Text
+                style={[
+                  styles.anchorText,
+                  anchorIds.length > 0 && styles.anchorTextActive,
+                ]}
+              >
+                {anchorIds.length > 0
+                  ? `${anchorIds.length} Anchor`
+                  : 'Anchor'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              disabled={generateMutation.isPending}
+              onPress={() => void handleGenerate()}
+              style={styles.generateBtn}
+            >
+              {generateMutation.isPending ? (
+                <ActivityIndicator color={palette.onSecondary} />
+              ) : (
+                <>
+                  <Ionicons
+                    name="sparkles"
+                    size={16}
+                    color={palette.onSecondary}
+                  />
+                  <Text style={styles.generateText}>Generate Outfits</Text>
+                </>
+              )}
+            </Pressable>
+          </View>
+        </GlassView>
 
         {fallbackNote ? (
           <View style={styles.fallbackBanner}>
             <Text style={styles.fallbackText}>{fallbackNote}</Text>
           </View>
         ) : null}
+
+        {drafts.length === 0 && !generateMutation.isPending && (
+          <GlassView variant="card" style={styles.emptyCard}>
+            <Ionicons
+              name="sparkles-outline"
+              size={28}
+              color={palette.secondaryLight}
+            />
+            <Text style={styles.emptyTitle}>Ready to style</Text>
+            <Text style={styles.emptySubtitle}>
+              Pick an occasion, vibe, or anchor piece above, then tap Generate Outfits.
+            </Text>
+          </GlassView>
+        )}
 
         {drafts.map((draft) => (
           <OutfitCollageCard
@@ -290,7 +371,7 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   },
   content: {
     padding: 16,
-    paddingBottom: 32,
+    paddingBottom: 112,
   },
   title: {
     ...t.display,
@@ -304,17 +385,39 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     marginTop: 2,
     marginBottom: 14,
   },
-  input: {
-    ...t.body,
+  controlsCard: {
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 14,
+  },
+  sectionLabel: {
+    ...t.button,
+    color: p.textMuted,
+    fontSize: 10,
+    letterSpacing: 1,
+    marginBottom: 6,
+  },
+  inputWrap: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 8,
     backgroundColor: p.glassSurface,
     borderWidth: 1,
     borderColor: p.glassBorder,
     borderRadius: 12,
     paddingHorizontal: 14,
+    marginBottom: 10,
+  },
+  inputWrapFocused: {
+    borderColor: p.secondaryBorder,
+    backgroundColor: p.glassElevated,
+  },
+  input: {
+    ...t.body,
+    flex: 1,
     paddingVertical: 11,
     color: p.textPrimary,
     fontSize: 14,
-    marginBottom: 10,
   },
   chipRow: {
     flexGrow: 0,
@@ -373,9 +476,11 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     flexDirection: 'row' as const,
     gap: 10,
     marginTop: 2,
-    marginBottom: 14,
   },
   anchorBtn: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 13,
     borderRadius: 12,
@@ -384,13 +489,22 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     borderColor: p.glassBorderStrong,
     justifyContent: 'center' as const,
   },
+  anchorBtnActive: {
+    backgroundColor: p.secondarySoft,
+    borderColor: p.secondaryBorder,
+  },
   anchorText: {
     ...t.label,
     color: p.textPrimary,
     fontSize: 13,
   },
+  anchorTextActive: {
+    color: p.secondaryLight,
+  },
   generateBtn: {
     flex: 1,
+    flexDirection: 'row' as const,
+    gap: 8,
     backgroundColor: p.secondary,
     borderWidth: 1,
     borderColor: p.secondaryBorder,
@@ -403,6 +517,25 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     ...t.button,
     color: p.onSecondary,
     fontSize: 15,
+  },
+  emptyCard: {
+    borderRadius: 18,
+    padding: 24,
+    alignItems: 'center' as const,
+    gap: 6,
+  },
+  emptyTitle: {
+    ...t.heading,
+    color: p.textPrimary,
+    fontSize: 16,
+    marginTop: 4,
+  },
+  emptySubtitle: {
+    ...t.body,
+    color: p.textSecondary,
+    fontSize: 13,
+    textAlign: 'center' as const,
+    lineHeight: 19,
   },
   fallbackBanner: {
     backgroundColor: p.secondarySoft,
