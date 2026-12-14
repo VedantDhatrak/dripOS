@@ -1,9 +1,14 @@
 import type { WearLogEntry } from '@dripos/shared';
 import { Image } from 'expo-image';
+import { useCallback, useEffect, useRef } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useDialog } from '../context/DialogContext';
 import { useDeleteWearLog, useWearHistory } from '../hooks/useOutfits';
 import { getMediaSource } from '../lib/apiClient';
+import {
+  SMOOTH_FLATLIST_PROPS,
+  SMOOTH_WEB_SCROLL_STYLE,
+} from '../lib/scrollConfig';
 import type { GlobalPalette } from '../theme/palette';
 import { useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
@@ -30,13 +35,28 @@ function formatRelativeDay(isoDate: string): string {
   return worn.toLocaleDateString();
 }
 
-export function WearHistoryList() {
+interface WearHistoryListProps {
+  scrollToTopTrigger?: number;
+}
+
+export function WearHistoryList({
+  scrollToTopTrigger = 0,
+}: WearHistoryListProps) {
   const styles = useThemedStyles(createStyles);
   const { alert } = useDialog();
+  const listRef = useRef<FlatList<WearLogEntry>>(null);
   const { data, isLoading, refetch, isRefetching } = useWearHistory(30);
   const deleteLog = useDeleteWearLog();
 
   const logs = data?.logs ?? [];
+
+  useEffect(() => {
+    if (scrollToTopTrigger > 0) {
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }
+  }, [scrollToTopTrigger]);
+
+  const keyExtractor = useCallback((item: WearLogEntry) => item.id, []);
 
   const handleDelete = (entry: WearLogEntry) => {
     alert(
@@ -64,8 +84,11 @@ export function WearHistoryList() {
 
   return (
     <FlatList
+      ref={listRef}
+      {...SMOOTH_FLATLIST_PROPS}
+      style={SMOOTH_WEB_SCROLL_STYLE}
       data={logs}
-      keyExtractor={(item) => item.id}
+      keyExtractor={keyExtractor}
       refreshing={isRefetching}
       onRefresh={() => void refetch()}
       contentContainerStyle={styles.listContent}

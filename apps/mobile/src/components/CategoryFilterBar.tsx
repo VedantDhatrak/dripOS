@@ -1,5 +1,9 @@
 import type { GarmentCategory } from '@dripos/shared';
 import { Pressable, ScrollView, Text } from 'react-native';
+import {
+  SMOOTH_HORIZONTAL_SCROLL_PROPS,
+  SMOOTH_WEB_SCROLL_STYLE,
+} from '../lib/scrollConfig';
 import type { GlobalPalette } from '../theme/palette';
 import { useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
@@ -30,10 +34,9 @@ export function CategoryFilterBar({
 
   return (
     <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
+      {...SMOOTH_HORIZONTAL_SCROLL_PROPS}
       contentContainerStyle={styles.row}
-      style={styles.container}
+      style={[styles.container, SMOOTH_WEB_SCROLL_STYLE]}
     >
       {FILTER_OPTIONS.map((option) => {
         const active = selected === option.value;

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { GeneratedOutfitResult } from '@dripos/shared';
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -22,14 +22,26 @@ import {
 } from '../hooks/useInsights';
 import { useGenerateOutfits, useSaveOutfit } from '../hooks/useOutfits';
 import { getMediaSource } from '../lib/apiClient';
+import {
+  SMOOTH_HORIZONTAL_SCROLL_PROPS,
+  SMOOTH_SCROLL_VIEW_PROPS,
+  SMOOTH_WEB_SCROLL_STYLE,
+} from '../lib/scrollConfig';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
 
-export function InsightsScreen() {
+interface InsightsScreenProps {
+  scrollToTopTrigger?: number;
+}
+
+export function InsightsScreen({
+  scrollToTopTrigger = 0,
+}: InsightsScreenProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { alert } = useDialog();
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const {
     data: stats,
     isLoading: statsLoading,
@@ -48,6 +60,12 @@ export function InsightsScreen() {
 
   const [rescueFits, setRescueFits] = useState<GeneratedOutfitResult[]>([]);
   const [savedSignatures, setSavedSignatures] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (scrollToTopTrigger > 0) {
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    }
+  }, [scrollToTopTrigger]);
 
   const handleRescueUnpaired = async () => {
     try {
@@ -104,6 +122,9 @@ export function InsightsScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <ScrollView
+        ref={scrollViewRef}
+        {...SMOOTH_SCROLL_VIEW_PROPS}
+        style={SMOOTH_WEB_SCROLL_STYLE}
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
@@ -199,9 +220,8 @@ export function InsightsScreen() {
 
         {stats && stats.neglectedItems.length > 0 ? (
           <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.lonelyRow}
+            {...SMOOTH_HORIZONTAL_SCROLL_PROPS}
+            style={[styles.lonelyRow, SMOOTH_WEB_SCROLL_STYLE]}
           >
             {stats.neglectedItems.map((item) => (
               <GlassView key={item.id} variant="card" style={styles.lonelyCard}>

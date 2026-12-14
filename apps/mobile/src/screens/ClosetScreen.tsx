@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ClothingItem, ListItemsQuery } from '@dripos/shared';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -20,15 +20,24 @@ import { TagEditorModal } from '../components/TagEditorModal';
 import { getApiSettings } from '../config/apiConfig';
 import { useAuth } from '../context/AuthContext';
 import { useWardrobeItems } from '../hooks/useWardrobe';
+import {
+  SMOOTH_FLATLIST_PROPS,
+  SMOOTH_WEB_SCROLL_STYLE,
+} from '../lib/scrollConfig';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
 import { ProfileScreen } from './ProfileScreen';
 
-export function ClosetScreen() {
+interface ClosetScreenProps {
+  scrollToTopTrigger?: number;
+}
+
+export function ClosetScreen({ scrollToTopTrigger = 0 }: ClosetScreenProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { user } = useAuth();
+  const listRef = useRef<FlatList<ClothingItem>>(null);
   const [filter, setFilter] = useState<ClosetFilter>('all');
 
   const initials = (() => {
@@ -68,6 +77,33 @@ export function ClosetScreen() {
     useWardrobeItems(queryFilters);
 
   const items = data?.items ?? [];
+
+  useEffect(() => {
+    if (scrollToTopTrigger > 0) {
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }
+  }, [scrollToTopTrigger]);
+
+  const handleSelectFilter = useCallback((nextFilter: ClosetFilter) => {
+    setFilter(nextFilter);
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  }, []);
+
+  const handleCardPress = useCallback(
+    (pressedItem: ClothingItem, originRect: CardRect) => {
+      setEditingState({ item: pressedItem, originRect });
+    },
+    []
+  );
+
+  const keyExtractor = useCallback((item: ClothingItem) => item.id, []);
+
+  const renderGarmentItem = useCallback(
+    ({ item }: { item: ClothingItem }) => (
+      <GarmentCard item={item} onPress={handleCardPress} />
+    ),
+    [handleCardPress]
+  );
 
   const handleManualRefresh = async () => {
     setManualRefreshing(true);
@@ -136,7 +172,7 @@ export function ClosetScreen() {
         )}
       </View>
 
-      <CategoryFilterBar selected={filter} onSelect={setFilter} />
+      <CategoryFilterBar selected={filter} onSelect={handleSelectFilter} />
 
       {isLoading ? (
         <View style={styles.centered}>
@@ -164,20 +200,16 @@ export function ClosetScreen() {
         </View>
       ) : (
         <FlatList
+          ref={listRef}
+          {...SMOOTH_FLATLIST_PROPS}
+          style={SMOOTH_WEB_SCROLL_STYLE}
           data={items}
-          keyExtractor={(item) => item.id}
+          keyExtractor={keyExtractor}
           numColumns={2}
           refreshing={manualRefreshing}
           onRefresh={() => void handleManualRefresh()}
           contentContainerStyle={styles.gridContent}
-          renderItem={({ item }) => (
-            <GarmentCard
-              item={item}
-              onPress={(pressedItem, originRect) =>
-                setEditingState({ item: pressedItem, originRect })
-              }
-            />
-          )}
+          renderItem={renderGarmentItem}
           ListEmptyComponent={
             <View style={styles.centered}>
               <Ionicons

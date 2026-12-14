@@ -4,7 +4,7 @@ import type {
   Season,
   StyleVibe,
 } from '@dripos/shared';
-import { useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -19,6 +19,11 @@ import { GlassView } from '../components/GlassView';
 import { OutfitCollageCard } from '../components/OutfitCollageCard';
 import { useDialog } from '../context/DialogContext';
 import { useGenerateOutfits, useSaveOutfit } from '../hooks/useOutfits';
+import {
+  SMOOTH_HORIZONTAL_SCROLL_PROPS,
+  SMOOTH_SCROLL_VIEW_PROPS,
+  SMOOTH_WEB_SCROLL_STYLE,
+} from '../lib/scrollConfig';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
@@ -54,10 +59,15 @@ const VIBE_OPTIONS: Array<{ value: StyleVibe | undefined; label: string }> = [
   { value: 'athleisure', label: 'Athleisure' },
 ];
 
-export function StylistScreen() {
+interface StylistScreenProps {
+  scrollToTopTrigger?: number;
+}
+
+export function StylistScreen({ scrollToTopTrigger = 0 }: StylistScreenProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { alert } = useDialog();
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [occasion, setOccasion] = useState('Anything / Everyday');
   const [weather, setWeather] = useState<Season | undefined>(undefined);
   const [vibe, setVibe] = useState<StyleVibe | undefined>(undefined);
@@ -71,6 +81,12 @@ export function StylistScreen() {
 
   const generateMutation = useGenerateOutfits();
   const saveMutation = useSaveOutfit();
+
+  useEffect(() => {
+    if (scrollToTopTrigger > 0) {
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    }
+  }, [scrollToTopTrigger]);
 
   const toggleAnchor = (id: string) => {
     setAnchorIds((prev) => {
@@ -152,9 +168,10 @@ export function StylistScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <ScrollView
+        ref={scrollViewRef}
+        {...SMOOTH_SCROLL_VIEW_PROPS}
+        style={SMOOTH_WEB_SCROLL_STYLE}
         contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
       >
         <Text style={styles.title}>AI Fashion Stylist</Text>
         <Text style={styles.subtitle}>
@@ -195,7 +212,10 @@ export function StylistScreen() {
             )}
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+          <ScrollView
+            {...SMOOTH_HORIZONTAL_SCROLL_PROPS}
+            style={[styles.chipRow, SMOOTH_WEB_SCROLL_STYLE]}
+          >
             {OCCASION_PRESETS.map((preset) => (
               <Pressable
                 key={preset}
@@ -210,7 +230,10 @@ export function StylistScreen() {
           </ScrollView>
 
           <Text style={styles.sectionLabel}>WEATHER</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+          <ScrollView
+            {...SMOOTH_HORIZONTAL_SCROLL_PROPS}
+            style={[styles.chipRow, SMOOTH_WEB_SCROLL_STYLE]}
+          >
             {WEATHER_OPTIONS.map((opt) => (
               <Pressable
                 key={opt.label}
@@ -225,7 +248,10 @@ export function StylistScreen() {
           </ScrollView>
 
           <Text style={styles.sectionLabel}>STYLE VIBE</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+          <ScrollView
+            {...SMOOTH_HORIZONTAL_SCROLL_PROPS}
+            style={[styles.chipRow, SMOOTH_WEB_SCROLL_STYLE]}
+          >
             {VIBE_OPTIONS.map((opt) => (
               <Pressable
                 key={opt.label}

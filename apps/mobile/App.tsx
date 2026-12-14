@@ -32,6 +32,20 @@ function AppShell() {
   const [authStep, setAuthStep] = useState<'landing' | 'auth'>('landing');
   const [activeTab, setActiveTab] = useState<AppTab>('closet');
   const [addVisible, setAddVisible] = useState(false);
+  const [scrollTopSignals, setScrollTopSignals] = useState<Record<AppTab, number>>({
+    closet: 0,
+    stylist: 0,
+    saved: 0,
+    insights: 0,
+  });
+
+  const handleSelectTab = (tab: AppTab) => {
+    if (tab === activeTab) {
+      setScrollTopSignals((prev) => ({ ...prev, [tab]: prev[tab] + 1 }));
+    } else {
+      setActiveTab(tab);
+    }
+  };
 
   if (isRestoring) {
     return null;
@@ -48,14 +62,22 @@ function AppShell() {
   return (
     <>
       <View style={styles.content}>
-        {activeTab === 'closet' && <ClosetScreen />}
-        {activeTab === 'stylist' && <StylistScreen />}
-        {activeTab === 'saved' && <SavedOutfitsScreen />}
-        {activeTab === 'insights' && <InsightsScreen />}
+        {activeTab === 'closet' && (
+          <ClosetScreen scrollToTopTrigger={scrollTopSignals.closet} />
+        )}
+        {activeTab === 'stylist' && (
+          <StylistScreen scrollToTopTrigger={scrollTopSignals.stylist} />
+        )}
+        {activeTab === 'saved' && (
+          <SavedOutfitsScreen scrollToTopTrigger={scrollTopSignals.saved} />
+        )}
+        {activeTab === 'insights' && (
+          <InsightsScreen scrollToTopTrigger={scrollTopSignals.insights} />
+        )}
       </View>
       <BottomTabBar
         activeTab={activeTab}
-        onSelect={setActiveTab}
+        onSelect={handleSelectTab}
         onAddPress={() => setAddVisible(true)}
       />
       <AddItemSheet

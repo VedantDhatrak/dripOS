@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { HydratedOutfitItem } from '@dripos/shared';
 import { Image } from 'expo-image';
+import { memo } from 'react';
 import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import { getMediaSource } from '../lib/apiClient';
 import type { GlobalPalette } from '../theme/palette';
@@ -46,7 +47,7 @@ interface OutfitCollageCardProps {
   busy?: boolean;
 }
 
-export function OutfitCollageCard({
+export const OutfitCollageCard = memo(function OutfitCollageCard({
   name,
   occasion,
   stylistNote,
@@ -212,7 +213,7 @@ export function OutfitCollageCard({
       </View>
     </GlassView>
   );
-}
+});
 
 const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   card: {

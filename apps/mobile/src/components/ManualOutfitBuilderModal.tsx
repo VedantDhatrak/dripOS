@@ -16,6 +16,11 @@ import { useDialog } from '../context/DialogContext';
 import { useSaveOutfit, useWearOutfit } from '../hooks/useOutfits';
 import { useWardrobeItems } from '../hooks/useWardrobe';
 import { getMediaSource } from '../lib/apiClient';
+import {
+  SMOOTH_HORIZONTAL_SCROLL_PROPS,
+  SMOOTH_SCROLL_VIEW_PROPS,
+  SMOOTH_WEB_SCROLL_STYLE,
+} from '../lib/scrollConfig';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
@@ -157,8 +162,8 @@ export function ManualOutfitBuilderModal({
         <GlassView variant="elevated" blur style={styles.sheet}>
           <View style={styles.handleBar} />
           <ScrollView
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+            {...SMOOTH_SCROLL_VIEW_PROPS}
+            style={SMOOTH_WEB_SCROLL_STYLE}
           >
             <View style={styles.headerRow}>
               <View style={styles.headerCopy}>
@@ -178,9 +183,8 @@ export function ManualOutfitBuilderModal({
             </View>
 
             <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.slotRow}
+              {...SMOOTH_HORIZONTAL_SCROLL_PROPS}
+              style={[styles.slotRow, SMOOTH_WEB_SCROLL_STYLE]}
             >
               {SLOT_ORDER.map(({ slot, label }) => {
                 const active = activeSlot === slot;
@@ -218,9 +222,8 @@ export function ManualOutfitBuilderModal({
             </ScrollView>
 
             <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.pickerRow}
+              {...SMOOTH_HORIZONTAL_SCROLL_PROPS}
+              style={[styles.pickerRow, SMOOTH_WEB_SCROLL_STYLE]}
             >
               {itemsInSlot.length === 0 ? (
                 <Text style={styles.emptySlot}>
@@ -269,9 +272,8 @@ export function ManualOutfitBuilderModal({
 
             {selectedItems.length > 0 && (
               <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.selectedChipsRow}
+                {...SMOOTH_HORIZONTAL_SCROLL_PROPS}
+                style={[styles.selectedChipsRow, SMOOTH_WEB_SCROLL_STYLE]}
               >
                 {selectedItems.map(({ item }) => (
                   <Pressable

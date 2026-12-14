@@ -24,6 +24,10 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SMOOTH_SCROLL_VIEW_PROPS,
+  SMOOTH_WEB_SCROLL_STYLE,
+} from '../lib/scrollConfig';
 import { useDialog } from '../context/DialogContext';
 import {
   useDeleteGarment,
@@ -284,8 +288,8 @@ export function TagEditorModal({
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
             <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
+              {...SMOOTH_SCROLL_VIEW_PROPS}
+              style={SMOOTH_WEB_SCROLL_STYLE}
               contentContainerStyle={styles.scrollContent}
             >
               <View

@@ -4,6 +4,10 @@ import { Image } from 'expo-image';
 import { FlatList, Modal, Pressable, Text, View } from 'react-native';
 import { useWardrobeItems } from '../hooks/useWardrobe';
 import { getMediaSource } from '../lib/apiClient';
+import {
+  SMOOTH_FLATLIST_PROPS,
+  SMOOTH_WEB_SCROLL_STYLE,
+} from '../lib/scrollConfig';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
@@ -65,10 +69,10 @@ export function AnchorPickerModal({
           </View>
 
           <FlatList
+            {...SMOOTH_FLATLIST_PROPS}
             data={activeItems}
             keyExtractor={(item: ClothingItem) => item.id}
-            style={styles.list}
-            showsVerticalScrollIndicator={false}
+            style={[styles.list, SMOOTH_WEB_SCROLL_STYLE]}
             renderItem={({ item }) => {
               const selected = selectedIds.includes(item.id);
               return (

@@ -13,6 +13,10 @@ import { getApiSettings } from '../config/apiConfig';
 import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../context/DialogContext';
 import { useClosetStats } from '../hooks/useInsights';
+import {
+  SMOOTH_SCROLL_VIEW_PROPS,
+  SMOOTH_WEB_SCROLL_STYLE,
+} from '../lib/scrollConfig';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
@@ -77,8 +81,9 @@ export function ProfileScreen({
           </View>
 
           <ScrollView
+            {...SMOOTH_SCROLL_VIEW_PROPS}
+            style={SMOOTH_WEB_SCROLL_STYLE}
             contentContainerStyle={styles.content}
-            showsVerticalScrollIndicator={false}
           >
             <GlassView variant="elevated" blur style={styles.heroCard}>
               <View style={styles.avatar}>

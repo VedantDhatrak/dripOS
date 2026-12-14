@@ -1,6 +1,6 @@
 import type { ClothingItem } from '@dripos/shared';
 import { Image } from 'expo-image';
-import { type ComponentRef, useRef } from 'react';
+import { memo, type ComponentRef, useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { getMediaSource } from '../lib/apiClient';
 import type { GlobalPalette } from '../theme/palette';
@@ -19,7 +19,10 @@ interface GarmentCardProps {
   onPress: (item: ClothingItem, rect: CardRect) => void;
 }
 
-export function GarmentCard({ item, onPress }: GarmentCardProps) {
+export const GarmentCard = memo(function GarmentCard({
+  item,
+  onPress,
+}: GarmentCardProps) {
   const styles = useThemedStyles(createStyles);
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const hasCutout = Boolean(item.media.cutoutUrl);
@@ -82,7 +85,7 @@ export function GarmentCard({ item, onPress }: GarmentCardProps) {
       </View>
     </Pressable>
   );
-}
+});
 
 const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
   card: {

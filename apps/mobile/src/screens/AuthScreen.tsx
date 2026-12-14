@@ -21,6 +21,10 @@ import { ResetPasswordModal } from '../components/auth/ResetPasswordModal';
 import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../context/DialogContext';
 import { ApiRequestError } from '../lib/apiClient';
+import {
+  SMOOTH_SCROLL_VIEW_PROPS,
+  SMOOTH_WEB_SCROLL_STYLE,
+} from '../lib/scrollConfig';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
@@ -103,9 +107,9 @@ export function AuthScreen({ onBack }: AuthScreenProps) {
       />
 
       <ScrollView
+        {...SMOOTH_SCROLL_VIEW_PROPS}
+        style={SMOOTH_WEB_SCROLL_STYLE}
         contentContainerStyle={styles.formContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
       >
         {mode === 'signup' && (
           <View style={styles.fieldGroup}>

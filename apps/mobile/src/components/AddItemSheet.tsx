@@ -15,6 +15,10 @@ import {
 import { useDialog } from '../context/DialogContext';
 import { useIngestUrl } from '../hooks/useInsights';
 import { useAddGarment } from '../hooks/useWardrobe';
+import {
+  SMOOTH_SCROLL_VIEW_PROPS,
+  SMOOTH_WEB_SCROLL_STYLE,
+} from '../lib/scrollConfig';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
@@ -187,8 +191,8 @@ export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
         <GlassView variant="elevated" blur style={styles.sheet}>
           <View style={styles.handleBar} />
           <ScrollView
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+            {...SMOOTH_SCROLL_VIEW_PROPS}
+            style={SMOOTH_WEB_SCROLL_STYLE}
           >
             <View style={styles.headerRow}>
               <View style={styles.headerCopy}>

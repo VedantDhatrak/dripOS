@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { PopulatedOutfit } from '@dripos/shared';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -19,16 +19,27 @@ import {
   useSavedOutfits,
   useWearOutfit,
 } from '../hooks/useOutfits';
+import {
+  SMOOTH_FLATLIST_PROPS,
+  SMOOTH_WEB_SCROLL_STYLE,
+} from '../lib/scrollConfig';
 import type { GlobalPalette } from '../theme/palette';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import type { GlobalTypography } from '../theme/typography';
 
 type SavedTabMode = 'fits' | 'history';
 
-export function SavedOutfitsScreen() {
+interface SavedOutfitsScreenProps {
+  scrollToTopTrigger?: number;
+}
+
+export function SavedOutfitsScreen({
+  scrollToTopTrigger = 0,
+}: SavedOutfitsScreenProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { alert } = useDialog();
+  const listRef = useRef<FlatList<PopulatedOutfit>>(null);
   const [mode, setMode] = useState<SavedTabMode>('fits');
   const [builderVisible, setBuilderVisible] = useState(false);
 
@@ -38,6 +49,14 @@ export function SavedOutfitsScreen() {
   const deleteMutation = useDeleteOutfit();
 
   const outfits = data?.outfits ?? [];
+
+  useEffect(() => {
+    if (scrollToTopTrigger > 0 && mode === 'fits') {
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }
+  }, [scrollToTopTrigger, mode]);
+
+  const keyExtractor = useCallback((item: PopulatedOutfit) => item.id, []);
 
   const handleWear = async (outfit: PopulatedOutfit) => {
     try {
@@ -141,15 +160,18 @@ export function SavedOutfitsScreen() {
       </View>
 
       {mode === 'history' ? (
-        <WearHistoryList />
+        <WearHistoryList scrollToTopTrigger={scrollToTopTrigger} />
       ) : isLoading ? (
         <View style={styles.centered}>
           <ActivityIndicator color={palette.secondaryLight} size="large" />
         </View>
       ) : (
         <FlatList
+          ref={listRef}
+          {...SMOOTH_FLATLIST_PROPS}
+          style={SMOOTH_WEB_SCROLL_STYLE}
           data={outfits}
-          keyExtractor={(item) => item.id}
+          keyExtractor={keyExtractor}
           refreshing={isRefetching}
           onRefresh={() => void refetch()}
           contentContainerStyle={styles.listContent}
