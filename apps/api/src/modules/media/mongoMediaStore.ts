@@ -110,9 +110,34 @@ export class MongoMediaStore implements MediaStore {
       throw new Error('Invalid mediaId for cutout storage');
     }
 
+    // Strip faint semi-transparent background noise (alpha < 130) so dark glass cards
+    // don't show chalky speckles and sharp.trim() can crop tightly around the garment.
+    const { data: rawPixels, info } = await sharp(rgbaBuffer)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    for (let i = 0; i < rawPixels.length; i += 4) {
+      if (rawPixels[i + 3] < 130) {
+        rawPixels[i] = 0;
+        rawPixels[i + 1] = 0;
+        rawPixels[i + 2] = 0;
+        rawPixels[i + 3] = 0;
+      }
+    }
+
+    const cleanedPng = sharp(rawPixels, {
+      raw: {
+        width: info.width,
+        height: info.height,
+        channels: 4,
+      },
+    });
+
     let cutoutBuffer: Buffer;
     try {
-      cutoutBuffer = await sharp(rgbaBuffer)
+      cutoutBuffer = await cleanedPng
+        .clone()
         .trim()
         .resize({
           width: 800,
@@ -120,18 +145,18 @@ export class MongoMediaStore implements MediaStore {
           fit: 'inside',
           withoutEnlargement: true,
         })
-        .webp({ quality: 82 })
+        .webp({ quality: 84 })
         .toBuffer();
     } catch {
       // Fallback if trim() encounters an edge-case uniform buffer
-      cutoutBuffer = await sharp(rgbaBuffer)
+      cutoutBuffer = await cleanedPng
         .resize({
           width: 800,
           height: 800,
           fit: 'inside',
           withoutEnlargement: true,
         })
-        .webp({ quality: 82 })
+        .webp({ quality: 84 })
         .toBuffer();
     }
 

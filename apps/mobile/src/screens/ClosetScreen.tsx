@@ -19,6 +19,7 @@ import { GarmentCard, type CardRect } from '../components/GarmentCard';
 import { TagEditorModal } from '../components/TagEditorModal';
 import { getApiSettings } from '../config/apiConfig';
 import { useAuth } from '../context/AuthContext';
+import { usePreferences } from '../context/PreferencesContext';
 import { useWardrobeItems } from '../hooks/useWardrobe';
 import {
   SMOOTH_FLATLIST_PROPS,
@@ -33,10 +34,35 @@ interface ClosetScreenProps {
   scrollToTopTrigger?: number;
 }
 
+const SESSION_SHUFFLE_SEED = Math.floor(Math.random() * 0x7fffffff);
+
+function hashItemOrder(seed: number, id: string): number {
+  let h = (2166136261 ^ seed) >>> 0;
+  for (let i = 0; i < id.length; i += 1) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+function shuffleItemsForSession(list: readonly ClothingItem[]): ClothingItem[] {
+  return [...list].sort(
+    (a, b) =>
+      hashItemOrder(SESSION_SHUFFLE_SEED, a.id) -
+      hashItemOrder(SESSION_SHUFFLE_SEED, b.id)
+  );
+}
+
 export function ClosetScreen({ scrollToTopTrigger = 0 }: ClosetScreenProps) {
   const { palette } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { user } = useAuth();
+  const { shuffleCloset } = usePreferences();
   const listRef = useRef<FlatList<ClothingItem>>(null);
   const [filter, setFilter] = useState<ClosetFilter>('all');
 
@@ -76,7 +102,13 @@ export function ClosetScreen({ scrollToTopTrigger = 0 }: ClosetScreenProps) {
   const { data, isLoading, isError, error, refetch } =
     useWardrobeItems(queryFilters);
 
-  const items = data?.items ?? [];
+  const items = useMemo(() => {
+    const raw = data?.items ?? [];
+    if (!shuffleCloset || raw.length <= 1) {
+      return raw;
+    }
+    return shuffleItemsForSession(raw);
+  }, [data?.items, shuffleCloset]);
 
   useEffect(() => {
     if (scrollToTopTrigger > 0) {

@@ -33,7 +33,7 @@ const publicPath = process.env.DRIPOS_PUBLIC_PATH;
 const blob = new Blob([new Uint8Array(inputBuffer)], { type: mimeType });
 const outBlob = await removeBackground(blob, {
   publicPath,
-  model: 'small',
+  model: 'medium',
   output: { format: 'image/png' },
 });
 const outBuffer = Buffer.from(await outBlob.arrayBuffer());

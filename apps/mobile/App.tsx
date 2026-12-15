@@ -9,6 +9,7 @@ import { AmbientBackdrop } from './src/components/AmbientBackdrop';
 import { BottomTabBar, type AppTab } from './src/components/BottomTabBar';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { DialogProvider } from './src/context/DialogContext';
+import { PreferencesProvider } from './src/context/PreferencesContext';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { ClosetScreen } from './src/screens/ClosetScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
@@ -98,16 +99,18 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <DialogProvider>
-          <AuthProvider>
-            <QueryClientProvider client={queryClient}>
-              <AmbientBackdrop>
-                <AppShell />
-              </AmbientBackdrop>
-              <StatusBar style="light" />
-            </QueryClientProvider>
-          </AuthProvider>
-        </DialogProvider>
+        <PreferencesProvider>
+          <DialogProvider>
+            <AuthProvider>
+              <QueryClientProvider client={queryClient}>
+                <AmbientBackdrop>
+                  <AppShell />
+                </AmbientBackdrop>
+                <StatusBar style="light" />
+              </QueryClientProvider>
+            </AuthProvider>
+          </DialogProvider>
+        </PreferencesProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

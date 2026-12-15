@@ -3,6 +3,7 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  Switch,
   Text,
   View,
 } from 'react-native';
@@ -12,6 +13,7 @@ import { GlassView } from '../components/GlassView';
 import { getApiSettings } from '../config/apiConfig';
 import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../context/DialogContext';
+import { usePreferences } from '../context/PreferencesContext';
 import { useClosetStats } from '../hooks/useInsights';
 import {
   SMOOTH_SCROLL_VIEW_PROPS,
@@ -45,6 +47,7 @@ export function ProfileScreen({
   const styles = useThemedStyles(createStyles);
   const { alert } = useDialog();
   const { user, signOut } = useAuth();
+  const { shuffleCloset, setShuffleCloset } = usePreferences();
   const { data: stats } = useClosetStats();
 
   const initials = getInitials(user?.name, user?.email);
@@ -119,6 +122,39 @@ export function ProfileScreen({
 
             <Text style={styles.sectionTitle}>Preferences & Account</Text>
             <GlassView variant="card" style={styles.menuCard}>
+              <Pressable
+                onPress={() => setShuffleCloset(!shuffleCloset)}
+                style={styles.menuRow}
+                accessibilityRole="switch"
+                accessibilityLabel="Shuffle Closet"
+                accessibilityState={{ checked: shuffleCloset }}
+              >
+                <View style={styles.menuIcon}>
+                  <Ionicons
+                    name="shuffle-outline"
+                    size={18}
+                    color={palette.secondaryLight}
+                  />
+                </View>
+                <View style={styles.menuTextWrap}>
+                  <Text style={styles.menuTitle}>Shuffle Closet</Text>
+                  <Text style={styles.menuSub}>
+                    Randomize garment order on each visit
+                  </Text>
+                </View>
+                <Switch
+                  value={shuffleCloset}
+                  onValueChange={setShuffleCloset}
+                  trackColor={{
+                    false: palette.glassBorderStrong,
+                    true: palette.secondary,
+                  }}
+                  thumbColor={palette.textPrimary}
+                />
+              </Pressable>
+
+              <View style={styles.divider} />
+
               <Pressable
                 onPress={() => handlePlaceholder('Style Profile')}
                 style={styles.menuRow}
