@@ -19,6 +19,7 @@ import {
   uploadCompressedImage,
 } from '../lib/apiClient';
 import { compressGarmentImage } from '../lib/imageCompressor';
+import { STATS_QUERY_KEY } from './useInsights';
 
 export const WARDROBE_QUERY_KEY = ['wardrobe-items'] as const;
 
@@ -37,6 +38,10 @@ export function useWardrobeItems(filters: Partial<ListItemsQuery>) {
       return hasProcessing ? 2000 : false;
     },
   });
+}
+
+export function useArchivedItems() {
+  return useWardrobeItems({ status: 'archived', limit: 100 });
 }
 
 export interface AddGarmentParams {
@@ -73,6 +78,7 @@ export function useAddGarment() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WARDROBE_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
   });
 }
@@ -85,6 +91,7 @@ export function useUpdateGarment() {
       updateClothingItem(id, patch),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WARDROBE_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
   });
 }
@@ -96,6 +103,7 @@ export function useRetagGarment() {
     mutationFn: (id: string) => retagClothingItem(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WARDROBE_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
   });
 }
@@ -107,6 +115,7 @@ export function useGenerateCutout() {
     mutationFn: (id: string) => generateItemCutout(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WARDROBE_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
   });
 }
@@ -118,6 +127,7 @@ export function useDeleteGarment() {
     mutationFn: (id: string) => deleteClothingItem(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WARDROBE_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
   });
 }

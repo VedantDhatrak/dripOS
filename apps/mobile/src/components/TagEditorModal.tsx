@@ -203,6 +203,54 @@ export function TagEditorModal({
     }
   };
 
+  const handleArchive = () => {
+    alert(
+      'Archive Garment',
+      `Move "${item.name}" to your archive? You can restore it anytime from Profile.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Archive',
+          onPress: async () => {
+            try {
+              await updateGarment.mutateAsync({
+                id: item.id,
+                patch: { status: 'archived' },
+              });
+              handleAnimatedClose();
+            } catch (err) {
+              alert(
+                'Archive Failed',
+                err instanceof Error ? err.message : 'Unable to archive garment',
+                undefined,
+                'error'
+              );
+            }
+          },
+        },
+      ],
+      'warning'
+    );
+  };
+
+  const handleRestore = async () => {
+    try {
+      await updateGarment.mutateAsync({
+        id: item.id,
+        patch: { status: 'active' },
+      });
+      setStatus('active');
+      handleAnimatedClose();
+    } catch (err) {
+      alert(
+        'Restore Failed',
+        err instanceof Error ? err.message : 'Unable to restore garment',
+        undefined,
+        'error'
+      );
+    }
+  };
+
   const handleDelete = () => {
     alert(
       'Remove Garment',
@@ -377,7 +425,11 @@ export function TagEditorModal({
                       </View>
                     )}
                     <Pressable
-                      onPress={() => void handleToggleLaundry()}
+                      onPress={() =>
+                        status === 'archived'
+                          ? void handleRestore()
+                          : void handleToggleLaundry()
+                      }
                       style={[
                         styles.statusToggle,
                         status === 'laundry' && styles.statusLaundry,
@@ -385,15 +437,19 @@ export function TagEditorModal({
                     >
                       <Ionicons
                         name={
-                          status === 'laundry'
-                            ? 'water-outline'
-                            : 'checkmark-circle-outline'
+                          status === 'archived'
+                            ? 'archive-outline'
+                            : status === 'laundry'
+                              ? 'water-outline'
+                              : 'checkmark-circle-outline'
                         }
                         size={13}
                         color={
-                          status === 'laundry'
-                            ? palette.warning
-                            : palette.success
+                          status === 'archived'
+                            ? palette.textSecondary
+                            : status === 'laundry'
+                              ? palette.warning
+                              : palette.success
                         }
                       />
                       <Text
@@ -402,7 +458,11 @@ export function TagEditorModal({
                           status === 'laundry' && styles.statusTextLaundry,
                         ]}
                       >
-                        {status === 'laundry' ? 'In Laundry' : 'Active'}
+                        {status === 'archived'
+                          ? 'Archived'
+                          : status === 'laundry'
+                            ? 'In Laundry'
+                            : 'Active'}
                       </Text>
                     </Pressable>
                   </View>
@@ -503,6 +563,37 @@ export function TagEditorModal({
                       />
                       <Text style={styles.editPromptText}>
                         Edit Garment Details
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      disabled={updateGarment.isPending}
+                      onPress={
+                        status === 'archived'
+                          ? () => void handleRestore()
+                          : handleArchive
+                      }
+                      style={styles.archiveBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        status === 'archived'
+                          ? 'Restore to Closet'
+                          : 'Archive Garment'
+                      }
+                    >
+                      <Ionicons
+                        name={
+                          status === 'archived'
+                            ? 'arrow-undo-outline'
+                            : 'archive-outline'
+                        }
+                        size={16}
+                        color={palette.textSecondary}
+                      />
+                      <Text style={styles.archiveBtnText}>
+                        {status === 'archived'
+                          ? 'Restore to Closet'
+                          : 'Archive Garment'}
                       </Text>
                     </Pressable>
                   </>
@@ -847,6 +938,23 @@ const createStyles = (p: GlobalPalette, t: GlobalTypography) => ({
     backgroundColor: p.glassElevated,
     borderWidth: 1,
     borderColor: p.glassBorderStrong,
+  },
+  archiveBtn: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 8,
+    marginTop: 10,
+    paddingVertical: 13,
+    borderRadius: 999,
+    backgroundColor: p.glassSurface,
+    borderWidth: 1,
+    borderColor: p.glassBorder,
+  },
+  archiveBtnText: {
+    ...t.label,
+    color: p.textSecondary,
+    fontSize: 13,
   },
   editPromptText: {
     ...t.button,

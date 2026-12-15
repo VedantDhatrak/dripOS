@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -9,12 +10,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AmbientBackdrop } from '../components/AmbientBackdrop';
+import { ArchivedItemsModal } from '../components/ArchivedItemsModal';
 import { GlassView } from '../components/GlassView';
 import { getApiSettings } from '../config/apiConfig';
 import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../context/DialogContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { useClosetStats } from '../hooks/useInsights';
+import { useArchivedItems } from '../hooks/useWardrobe';
 import {
   SMOOTH_SCROLL_VIEW_PROPS,
   SMOOTH_WEB_SCROLL_STYLE,
@@ -49,6 +52,10 @@ export function ProfileScreen({
   const { user, signOut } = useAuth();
   const { shuffleCloset, setShuffleCloset } = usePreferences();
   const { data: stats } = useClosetStats();
+  const { data: archivedData } = useArchivedItems();
+  const [archiveVisible, setArchiveVisible] = useState(false);
+
+  const archivedCount = archivedData?.total ?? archivedData?.items.length ?? 0;
 
   const initials = getInitials(user?.name, user?.email);
 
@@ -150,6 +157,36 @@ export function ProfileScreen({
                     true: palette.secondary,
                   }}
                   thumbColor={palette.textPrimary}
+                />
+              </Pressable>
+
+              <View style={styles.divider} />
+
+              <Pressable
+                onPress={() => setArchiveVisible(true)}
+                style={styles.menuRow}
+                accessibilityRole="button"
+                accessibilityLabel="Archived Items"
+              >
+                <View style={styles.menuIcon}>
+                  <Ionicons
+                    name="archive-outline"
+                    size={18}
+                    color={palette.secondaryLight}
+                  />
+                </View>
+                <View style={styles.menuTextWrap}>
+                  <Text style={styles.menuTitle}>Archived Items</Text>
+                  <Text style={styles.menuSub}>
+                    {archivedCount === 0
+                      ? 'No archived pieces'
+                      : `${archivedCount} ${archivedCount === 1 ? 'archived piece' : 'archived pieces'} • Tap to restore`}
+                  </Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color={palette.textMuted}
                 />
               </Pressable>
 
@@ -258,6 +295,11 @@ export function ProfileScreen({
           </ScrollView>
         </SafeAreaView>
       </AmbientBackdrop>
+
+      <ArchivedItemsModal
+        visible={archiveVisible}
+        onClose={() => setArchiveVisible(false)}
+      />
     </Modal>
   );
 }
