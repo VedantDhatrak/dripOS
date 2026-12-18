@@ -14,6 +14,7 @@ import {
   type VisionGarmentAnalysis,
 } from '@dripos/shared';
 import { z } from 'zod';
+import { AppError } from '../../middleware/errorHandler';
 import type {
   AIProvider,
   CompactGarmentContext,
@@ -163,6 +164,75 @@ const GapSuggestionListSchema = z.object({
   suggestions: z.array(GapAnalysisSuggestionSchema).max(5),
 });
 
+const MAX_PROMPT_BLOCKED_SIGNATURES = 40;
+
+function extractErrorStatus(err: unknown): number | undefined {
+  if (typeof err === 'object' && err !== null && 'status' in err) {
+    const status = (err as { status?: unknown }).status;
+    if (typeof status === 'number') return status;
+  }
+  return undefined;
+}
+
+function mapGeminiError(err: unknown): AppError {
+  if (err instanceof AppError) {
+    return err;
+  }
+  if (err instanceof SyntaxError || err instanceof z.ZodError) {
+    return new AppError(
+      502,
+      'AI_INVALID_RESPONSE',
+      'The AI stylist returned an unexpected response. Please try again.'
+    );
+  }
+
+  const status = extractErrorStatus(err);
+  const message = err instanceof Error ? err.message : String(err);
+
+  if (
+    status === 429 ||
+    /rate.?limit|quota|resource_exhausted|too many requests/i.test(message)
+  ) {
+    return new AppError(
+      429,
+      'AI_RATE_LIMITED',
+      'The AI stylist is busy right now. Please wait a few seconds and try again.'
+    );
+  }
+
+  if (
+    status === 503 ||
+    status === 504 ||
+    /unavailable|overloaded|timeout|timed out|econnreset|enotfound|fetch failed|network/i.test(
+      message
+    )
+  ) {
+    return new AppError(
+      503,
+      'AI_UNAVAILABLE',
+      'Could not reach the AI stylist right now. Please try again in a moment.'
+    );
+  }
+
+  if (
+    status === 401 ||
+    status === 403 ||
+    /api.?key|permission_denied|unauthenticated|unauthorized/i.test(message)
+  ) {
+    return new AppError(
+      500,
+      'AI_CONFIG_ERROR',
+      'AI stylist service is temporarily unavailable. Please check your configuration.'
+    );
+  }
+
+  return new AppError(
+    502,
+    'AI_GENERATION_FAILED',
+    'Could not generate outfits right now. Please try again.'
+  );
+}
+
 export class GeminiProvider implements AIProvider {
   readonly name = 'gemini' as const;
   private readonly client: GoogleGenAI;
@@ -240,7 +310,7 @@ export class GeminiProvider implements AIProvider {
         requireFootwear
           ? 'Each outfit MUST include either (1 top + 1 bottom + 1 footwear) OR (1 one_piece + 1 footwear).'
           : 'Footwear is OPTIONAL (or missing from closet): build outfits using (1 top + 1 bottom), adding footwear if available. Mention footwear pairing advice in stylistNote if none is included.',
-        'You may optionally include 1 outerwear and/or accessory items.',
+        'You may optionally include up to 1 outerwear and up to 2 accessory items.',
         'Each itemId MUST match an id in candidates, and slot MUST match that candidate cat.',
         'Do not repeat the same itemId within one outfit.',
         'Do not produce combinations whose sorted itemIds match blockedSignatures.',
@@ -248,7 +318,7 @@ export class GeminiProvider implements AIProvider {
           ? 'FLEXIBLE MATCH MODE: If exact occasion/weather/vibe tags do not match, still produce the best wearable pairings from available garments.'
           : null,
         input.request.anchorItemIds?.length
-          ? `Prioritize building outfits around anchorItemIds: ${input.request.anchorItemIds.join(', ')}`
+          ? `Each outfit MUST include at least one item from anchorItemIds: ${input.request.anchorItemIds.join(', ')}`
           : null,
         input.request.mode === 'unpaired_rescue'
           ? 'Prioritize garments with saved === 0 or worn === 0 so neglected clothes get styled.'
@@ -263,33 +333,55 @@ export class GeminiProvider implements AIProvider {
         matchMode: input.request.matchMode,
       },
       tasteMemory: input.tasteMemory,
-      blockedSignatures: input.blockedSignatures ?? [],
+      blockedSignatures: (input.blockedSignatures ?? []).slice(
+        -MAX_PROMPT_BLOCKED_SIGNATURES
+      ),
       candidates: input.candidates,
     };
 
-    const response = await this.client.models.generateContent({
-      model: this.stylistModel,
-      contents: [
-        {
-          text: [
-            'You are a personal wardrobe stylist for DripOS.',
-            'Compose cohesive, practical outfits strictly from the provided candidate wardrobe JSON.',
-            JSON.stringify(promptPayload),
-          ].join('\n\n'),
-        },
-      ],
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: outfitGenerationResponseSchema,
-      },
-    });
-
-    if (!response.text) {
-      throw new Error('Gemini returned empty response during outfit generation');
+    let response;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        response = await this.client.models.generateContent({
+          model: this.stylistModel,
+          contents: [
+            {
+              text: JSON.stringify(promptPayload),
+            },
+          ],
+          config: {
+            systemInstruction:
+              'You are a personal wardrobe stylist for DripOS. Compose cohesive, practical outfits strictly from the provided candidate wardrobe JSON.',
+            temperature: 0.7,
+            responseMimeType: 'application/json',
+            responseSchema: outfitGenerationResponseSchema,
+          },
+        });
+        break;
+      } catch (err) {
+        const status = extractErrorStatus(err);
+        if (attempt === 1 && (status === 503 || status === 429)) {
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        throw mapGeminiError(err);
+      }
     }
 
-    const parsed = OutfitDraftListSchema.parse(JSON.parse(response.text));
-    return { outfits: parsed.outfits, modelUsed: this.stylistModel };
+    if (!response?.text) {
+      throw new AppError(
+        502,
+        'AI_INVALID_RESPONSE',
+        'The AI stylist returned an empty response. Please try again.'
+      );
+    }
+
+    try {
+      const parsed = OutfitDraftListSchema.parse(JSON.parse(response.text));
+      return { outfits: parsed.outfits, modelUsed: this.stylistModel };
+    } catch (err) {
+      throw mapGeminiError(err);
+    }
   }
 
   async analyzeWardrobeGaps(input: {

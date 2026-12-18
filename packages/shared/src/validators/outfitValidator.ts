@@ -22,6 +22,9 @@ export function computeItemSignature(itemIds: readonly string[]): string {
 
 export interface OutfitValidationOptions {
   requireFootwear?: boolean;
+  requiredAnchorIds?: readonly string[];
+  maxOuterwear?: number;
+  maxAccessories?: number;
 }
 
 /**
@@ -35,6 +38,8 @@ export function validateOutfitDraft(
   options: OutfitValidationOptions = {}
 ): OutfitValidationResult {
   const requireFootwear = options.requireFootwear ?? true;
+  const maxOuterwear = options.maxOuterwear ?? 1;
+  const maxAccessories = options.maxAccessories ?? 2;
   const reasons: string[] = [];
   const seenIds = new Set<string>();
   const slotCounts: Record<GarmentCategory, number> = {
@@ -84,6 +89,23 @@ export function validateOutfitDraft(
     reasons.push(
       'Outfit must include either (1 top + 1 bottom) or (1 one_piece)'
     );
+  }
+
+  if (slotCounts.outerwear > maxOuterwear) {
+    reasons.push(`Outfit cannot include more than ${maxOuterwear} outerwear item(s)`);
+  }
+
+  if (slotCounts.accessory > maxAccessories) {
+    reasons.push(`Outfit cannot include more than ${maxAccessories} accessory item(s)`);
+  }
+
+  if (options.requiredAnchorIds && options.requiredAnchorIds.length > 0) {
+    const includesAnchor = options.requiredAnchorIds.some((id) =>
+      seenIds.has(id)
+    );
+    if (!includesAnchor) {
+      reasons.push('Outfit must include at least one pinned anchor item');
+    }
   }
 
   const signature = computeItemSignature([...seenIds]);

@@ -4,6 +4,7 @@ import {
   validateOutfitDraft,
   type CandidateGarment,
   type CreateOutfitInput,
+  type GeneratedOutfitDraft,
   type GenerateOutfitsInput,
   type GenerateOutfitsResponse,
   type GeneratedOutfitResult,
@@ -30,6 +31,150 @@ import {
 
 const MAX_CANDIDATE_POOL = 120;
 
+function hasComposableBase(items: readonly ClothingItemDocument[]): boolean {
+  const hasTop = items.some((item) => item.category === 'top');
+  const hasBottom = items.some((item) => item.category === 'bottom');
+  const hasOnePiece = items.some((item) => item.category === 'one_piece');
+  return (hasTop && hasBottom) || hasOnePiece;
+}
+
+function composeDeterministicFallbackDrafts(params: {
+  candidates: readonly ClothingItemDocument[];
+  validatorCandidates: ReadonlyMap<string, CandidateGarment>;
+  blockedSignatures: Set<string>;
+  count: number;
+  occasion: string;
+  requireFootwear: boolean;
+  requiredAnchorIds?: readonly string[];
+}): GeneratedOutfitDraft[] {
+  const {
+    candidates,
+    validatorCandidates,
+    blockedSignatures,
+    count,
+    occasion,
+    requireFootwear,
+    requiredAnchorIds,
+  } = params;
+
+  const anchorSet = new Set(requiredAnchorIds ?? []);
+  const sortWithAnchors = (items: ClothingItemDocument[]) =>
+    [...items].sort((a, b) => {
+      const aPinned = anchorSet.has(String(a._id)) ? 1 : 0;
+      const bPinned = anchorSet.has(String(b._id)) ? 1 : 0;
+      if (aPinned !== bPinned) return bPinned - aPinned;
+      return (a.usage.wornCount ?? 0) - (b.usage.wornCount ?? 0);
+    });
+
+  const tops = sortWithAnchors(candidates.filter((c) => c.category === 'top'));
+  const bottoms = sortWithAnchors(
+    candidates.filter((c) => c.category === 'bottom')
+  );
+  const shoes = sortWithAnchors(
+    candidates.filter((c) => c.category === 'footwear')
+  );
+  const onePieces = sortWithAnchors(
+    candidates.filter((c) => c.category === 'one_piece')
+  );
+  const outerwear = sortWithAnchors(
+    candidates.filter((c) => c.category === 'outerwear')
+  );
+  const accessories = sortWithAnchors(
+    candidates.filter((c) => c.category === 'accessory')
+  );
+
+  const shoeOptions: Array<ClothingItemDocument | null> =
+    shoes.length > 0 ? (requireFootwear ? shoes : [...shoes, null]) : [null];
+  const outerwearOptions: Array<ClothingItemDocument | null> = [
+    null,
+    ...outerwear,
+  ];
+  const accessoryOptions: Array<ClothingItemDocument | null> = [
+    null,
+    ...accessories,
+  ];
+  const drafts: GeneratedOutfitDraft[] = [];
+
+  const tryPushDraft = (draft: GeneratedOutfitDraft): boolean => {
+    const check = validateOutfitDraft(
+      draft,
+      validatorCandidates,
+      blockedSignatures,
+      {
+        requireFootwear,
+        requiredAnchorIds,
+      }
+    );
+    if (!check.valid) return false;
+    blockedSignatures.add(check.signature);
+    drafts.push(draft);
+    return true;
+  };
+
+  for (const outer of outerwearOptions) {
+    for (const acc of accessoryOptions) {
+      for (const top of tops) {
+        for (const bottom of bottoms) {
+          for (const shoe of shoeOptions) {
+            if (drafts.length >= count) return drafts;
+            const items: GeneratedOutfitDraft['items'] = [
+              { itemId: String(top._id), slot: 'top' },
+              { itemId: String(bottom._id), slot: 'bottom' },
+            ];
+            if (shoe) {
+              items.push({ itemId: String(shoe._id), slot: 'footwear' });
+            }
+            if (outer) {
+              items.push({ itemId: String(outer._id), slot: 'outerwear' });
+            }
+            if (acc) {
+              items.push({ itemId: String(acc._id), slot: 'accessory' });
+            }
+
+            tryPushDraft({
+              name: `${top.tags.primaryColor} & ${bottom.tags.primaryColor} Fit`,
+              occasion,
+              items,
+              stylistNote: shoe
+                ? `Pairs your ${top.tags.primaryColor} ${top.subCategory} with ${bottom.tags.primaryColor} ${bottom.subCategory} and ${shoe.tags.primaryColor} ${shoe.subCategory}.`
+                : `Pairs your ${top.tags.primaryColor} ${top.subCategory} with ${bottom.tags.primaryColor} ${bottom.subCategory}.`,
+              colorHarmonyNote: `${top.tags.primaryColor} balances cleanly with ${bottom.tags.primaryColor}.`,
+            });
+          }
+        }
+      }
+
+      for (const piece of onePieces) {
+        for (const shoe of shoeOptions) {
+          if (drafts.length >= count) return drafts;
+          const items: GeneratedOutfitDraft['items'] = [
+            { itemId: String(piece._id), slot: 'one_piece' },
+          ];
+          if (shoe) {
+            items.push({ itemId: String(shoe._id), slot: 'footwear' });
+          }
+          if (outer) {
+            items.push({ itemId: String(outer._id), slot: 'outerwear' });
+          }
+          if (acc) {
+            items.push({ itemId: String(acc._id), slot: 'accessory' });
+          }
+          tryPushDraft({
+            name: `${piece.tags.primaryColor} One-Piece Look`,
+            occasion,
+            items,
+            stylistNote: shoe
+              ? `Clean single-piece silhouette anchored with ${shoe.tags.primaryColor} ${shoe.subCategory}.`
+              : `Clean single-piece silhouette ready to style with your favorite footwear.`,
+          });
+        }
+      }
+    }
+  }
+
+  return drafts;
+}
+
 export class OutfitsService {
   constructor(private readonly aiProvider: AIProvider) {}
 
@@ -46,6 +191,9 @@ export class OutfitsService {
     const filteredQuery: FilterQuery<ClothingItemDocument> = { ...baseFilter };
     if (input.weather && input.weather !== 'all_season') {
       filteredQuery['tags.seasons'] = { $in: [input.weather, 'all_season'] };
+    }
+    if (input.vibe) {
+      filteredQuery['tags.styleVibes'] = input.vibe;
     }
     if (input.formalityTarget !== undefined) {
       filteredQuery['tags.formalityLevel'] = {
@@ -64,8 +212,8 @@ export class OutfitsService {
       .limit(MAX_CANDIDATE_POOL)
       .lean()) as unknown as ClothingItemDocument[];
 
-    // Fall back to unfiltered active inventory if narrow weather/formality filters leave too few options.
-    if (candidates.length < 4) {
+    // Fall back to unfiltered active inventory if narrow filters leave too few options or no valid base.
+    if (candidates.length < 4 || !hasComposableBase(candidates)) {
       candidates = (await ClothingItemModel.find(baseFilter)
         .sort(sortOrder)
         .limit(MAX_CANDIDATE_POOL)
@@ -103,12 +251,7 @@ export class OutfitsService {
     const twoDaysAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
     const [blockedDocs, likedDocs, dislikedDocs, recentWearLogs] =
       await Promise.all([
-        OutfitModel.find(
-          { ownerId, $or: [{ isFavorite: true }, { rating: -1 }] },
-          { itemSignature: 1 }
-        )
-          .limit(200)
-          .lean(),
+        OutfitModel.find({ ownerId }, { itemSignature: 1 }).lean(),
         OutfitModel.find(
           { ownerId, $or: [{ rating: 1 }, { isFavorite: true }] },
           { occasion: 1, stylistNote: 1 }
@@ -157,11 +300,11 @@ export class OutfitsService {
     input: GenerateOutfitsInput
   ): Promise<GenerateOutfitsResponse> {
     const candidates = await this.loadCandidatePool(ownerId, input);
-    if (candidates.length < 2) {
+    if (candidates.length < 2 || !hasComposableBase(candidates)) {
       throw new AppError(
         400,
         'INSUFFICIENT_WARDROBE',
-        'Add and tag at least 2 active garments (e.g. top + bottom + footwear, or one-piece + footwear) before generating outfits.'
+        'Add at least 1 top and 1 bottom (or 1 one-piece) to your wardrobe before generating outfits.'
       );
     }
 
@@ -196,54 +339,20 @@ export class OutfitsService {
       : undefined;
 
     const maxAttempts = 2;
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      const remainingNeeded = input.count - validatedResults.length;
-      if (remainingNeeded <= 0) break;
+    let aiFailure: unknown = null;
 
-      const isFallbackAttempt =
-        attempt === 2 &&
-        validatedResults.length === 0 &&
-        input.matchMode === 'flexible';
-
-      if (isFallbackAttempt) {
-        requireFootwear = false;
-        usedFallback = true;
-        fallbackReason =
-          'Relaxed filters to match the best available pieces in your closet.';
-      }
-
-      const aiResponse = await this.aiProvider.generateOutfits({
-        request: isFallbackAttempt
-          ? {
-              ...input,
-              occasion: 'Everyday versatile wear (match anything)',
-              weather: undefined,
-              vibe: undefined,
-              formalityTarget: undefined,
-              count: remainingNeeded,
-            }
-          : { ...input, count: remainingNeeded },
-        candidates: compactCandidates,
-        tasteMemory,
-        blockedSignatures: [...batchBlocked],
-        requireFootwear,
-        retryFeedback:
-          attempt > 1 && lastRejectionReasons.length > 0
-            ? `Previous drafts were rejected because: ${lastRejectionReasons.slice(0, 3).join('; ')}`
-            : undefined,
-      });
-
-      modelUsed = aiResponse.modelUsed;
-      lastRejectionReasons = [];
-
-      for (const draft of aiResponse.outfits) {
+    const pushValidatedDrafts = (drafts: readonly GeneratedOutfitDraft[], reqFootwear: boolean) => {
+      for (const draft of drafts) {
         if (validatedResults.length >= input.count) break;
 
         const check = validateOutfitDraft(
           draft,
           validatorCandidates,
           batchBlocked,
-          { requireFootwear }
+          {
+            requireFootwear: reqFootwear,
+            requiredAnchorIds: input.anchorItemIds,
+          }
         );
         if (!check.valid) {
           droppedCount += 1;
@@ -270,9 +379,147 @@ export class OutfitsService {
           hydratedItems,
         });
       }
+    };
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const remainingNeeded = input.count - validatedResults.length;
+      if (remainingNeeded <= 0) break;
+
+      const isFallbackAttempt =
+        attempt === 2 &&
+        validatedResults.length === 0 &&
+        input.matchMode === 'flexible';
+
+      if (isFallbackAttempt) {
+        requireFootwear = false;
+        usedFallback = true;
+        fallbackReason =
+          'Relaxed filters to match the best available pieces in your closet.';
+      }
+
+      try {
+        const aiResponse = await this.aiProvider.generateOutfits({
+          request: isFallbackAttempt
+            ? {
+                ...input,
+                occasion: 'Everyday versatile wear (match anything)',
+                weather: undefined,
+                vibe: undefined,
+                formalityTarget: undefined,
+                count: remainingNeeded,
+              }
+            : { ...input, count: remainingNeeded },
+          candidates: compactCandidates,
+          tasteMemory,
+          blockedSignatures: [...batchBlocked],
+          requireFootwear,
+          retryFeedback:
+            attempt > 1 && lastRejectionReasons.length > 0
+              ? `Previous drafts were rejected because: ${lastRejectionReasons.slice(0, 3).join('; ')}`
+              : undefined,
+        });
+
+        modelUsed = aiResponse.modelUsed;
+        lastRejectionReasons = [];
+        pushValidatedDrafts(aiResponse.outfits, requireFootwear);
+      } catch (err) {
+        aiFailure = err;
+        logger.warn(
+          { ownerId, attempt, err },
+          'AI outfit generation attempt failed'
+        );
+        if (err instanceof AppError && err.code === 'AI_CONFIG_ERROR') {
+          throw err;
+        }
+        break;
+      }
 
       if (validatedResults.length >= Math.min(2, input.count)) {
         break;
+      }
+    }
+
+    // Deterministic safety net so valid closets still get fresh, non-saved outfits
+    // even if the LLM fails, returns invalid drafts, or recent-wear suppression was too strict.
+    if (validatedResults.length === 0) {
+      const fallbackOccasion = input.occasion ?? 'Everyday versatile wear';
+      let fallbackDrafts = composeDeterministicFallbackDrafts({
+        candidates,
+        validatorCandidates,
+        blockedSignatures: batchBlocked,
+        count: input.count,
+        occasion: fallbackOccasion,
+        requireFootwear: false,
+        requiredAnchorIds: input.anchorItemIds,
+      });
+
+      if (fallbackDrafts.length === 0 && recentSignatures.size > 0) {
+        const savedOnlyBlocked = new Set<string>(blockedSignatures);
+        fallbackDrafts = composeDeterministicFallbackDrafts({
+          candidates,
+          validatorCandidates,
+          blockedSignatures: savedOnlyBlocked,
+          count: input.count,
+          occasion: fallbackOccasion,
+          requireFootwear: false,
+          requiredAnchorIds: input.anchorItemIds,
+        });
+        if (fallbackDrafts.length > 0) {
+          for (const sig of savedOnlyBlocked) {
+            batchBlocked.add(sig);
+          }
+        }
+      }
+
+      if (fallbackDrafts.length === 0 && input.matchMode === 'flexible') {
+        const hasNarrowFilters = Boolean(
+          (input.weather && input.weather !== 'all_season') ||
+            input.vibe ||
+            input.formalityTarget !== undefined
+        );
+        if (hasNarrowFilters) {
+          const allActive = await this.loadCandidatePool(ownerId, {
+            ...input,
+            weather: undefined,
+            vibe: undefined,
+            formalityTarget: undefined,
+          });
+          for (const doc of allActive) {
+            const id = String(doc._id);
+            if (!docsById.has(id)) {
+              docsById.set(id, doc);
+              validatorCandidates.set(id, { id, category: doc.category });
+            }
+          }
+          const savedOnlyBlocked = new Set<string>(blockedSignatures);
+          fallbackDrafts = composeDeterministicFallbackDrafts({
+            candidates: allActive,
+            validatorCandidates,
+            blockedSignatures: savedOnlyBlocked,
+            count: input.count,
+            occasion: fallbackOccasion,
+            requireFootwear: false,
+            requiredAnchorIds: input.anchorItemIds,
+          });
+          if (fallbackDrafts.length > 0) {
+            for (const sig of savedOnlyBlocked) {
+              batchBlocked.add(sig);
+            }
+          }
+        }
+      }
+
+      if (fallbackDrafts.length > 0) {
+        usedFallback = true;
+        fallbackReason = aiFailure
+          ? 'AI stylist is temporarily busy — matched fresh combinations from your closet.'
+          : 'Matched the best unsaved combinations available in your closet.';
+        if (modelUsed === 'unknown') {
+          modelUsed = 'deterministic-fallback';
+        }
+        pushValidatedDrafts(fallbackDrafts, false);
+      } else if (aiFailure) {
+        throw aiFailure;
       }
     }
 

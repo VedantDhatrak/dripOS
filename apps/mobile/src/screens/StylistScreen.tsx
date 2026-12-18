@@ -114,6 +114,7 @@ export function StylistScreen({ scrollToTopTrigger = 0 }: StylistScreenProps) {
   const [weather, setWeather] = useState<Season | undefined>(undefined);
   const [vibe, setVibe] = useState<StyleVibe | undefined>(undefined);
   const [matchMode, setMatchMode] = useState<'flexible' | 'strict'>('flexible');
+  const [rescueUnpaired, setRescueUnpaired] = useState(false);
   const [anchorIds, setAnchorIds] = useState<string[]>([]);
   const [anchorModalOpen, setAnchorModalOpen] = useState(false);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
@@ -178,6 +179,7 @@ export function StylistScreen({ scrollToTopTrigger = 0 }: StylistScreenProps) {
         occasion: targetOccasion.trim() || undefined,
         weather: targetWeather,
         vibe: targetVibe,
+        mode: rescueUnpaired ? 'unpaired_rescue' : 'standard',
         matchMode,
         anchorItemIds: anchorIds.length > 0 ? anchorIds : undefined,
         count: 4,
@@ -403,6 +405,34 @@ export function StylistScreen({ scrollToTopTrigger = 0 }: StylistScreenProps) {
                     : palette.textMuted
                 }
               />
+            </Pressable>
+
+            <Pressable
+              onPress={() => setRescueUnpaired((prev) => !prev)}
+              style={[
+                styles.anchorPill,
+                rescueUnpaired && styles.refinePillActive,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Prioritize unworn or unpaired clothes"
+            >
+              <Ionicons
+                name="refresh-outline"
+                size={14}
+                color={
+                  rescueUnpaired
+                    ? palette.secondaryLight
+                    : palette.textSecondary
+                }
+              />
+              <Text
+                style={[
+                  styles.refineText,
+                  rescueUnpaired && styles.refineTextActive,
+                ]}
+              >
+                Unworn
+              </Text>
             </Pressable>
 
             <Pressable
