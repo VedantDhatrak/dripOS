@@ -133,10 +133,7 @@ export class InsightsService {
     const wardrobeVersionHash = computeWardrobeVersionHash(activeDocs);
 
     if (!refresh) {
-      const existing = await WardrobeGapReportModel.findOne({
-        ownerId,
-        wardrobeVersionHash,
-      })
+      const existing = await WardrobeGapReportModel.findOne({ ownerId })
         .sort({ createdAt: -1 })
         .lean();
 

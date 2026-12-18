@@ -52,7 +52,6 @@ export function InsightsScreen({
     data: gapData,
     isLoading: gapLoading,
     error: gapError,
-    refetch: refetchGaps,
   } = useGapAnalysis();
   const refreshGap = useRefreshGapAnalysis();
   const generateRescue = useGenerateOutfits();
@@ -131,7 +130,6 @@ export function InsightsScreen({
             refreshing={isRefetching}
             onRefresh={() => {
               void refetchStats();
-              void refetchGaps();
             }}
             tintColor={palette.secondaryLight}
           />
@@ -268,7 +266,9 @@ export function InsightsScreen({
             <Text style={styles.sectionTitle}>Top 3 Smart Buys</Text>
             {gapData ? (
               <Text style={styles.cacheHint}>
-                {gapData.cached ? 'Updated recently' : 'Freshly analyzed'}
+                {gapData.cached
+                  ? 'Saved • Tap Refresh to update'
+                  : 'Freshly analyzed'}
               </Text>
             ) : null}
           </View>

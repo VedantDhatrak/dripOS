@@ -148,6 +148,18 @@ describe('Phase 3 Insights & URL Ingestion', () => {
     expect(secondGap.body.cached).toBe(true);
     expect(gapSpy).toHaveBeenCalledTimes(1);
 
+    // Updating an item's wear/updatedAt should still return the cached report until refresh=true
+    await ClothingItemModel.updateOne(
+      { ownerId: env.PERSONAL_OWNER_ID, name: 'White Tee' },
+      { $inc: { 'usage.wornCount': 1 } }
+    );
+    const afterWearGap = await request(app)
+      .get('/api/v1/insights/gap-analysis')
+      .set('Authorization', authHeader);
+    expect(afterWearGap.status).toBe(200);
+    expect(afterWearGap.body.cached).toBe(true);
+    expect(gapSpy).toHaveBeenCalledTimes(1);
+
     const refreshedGap = await request(app)
       .get('/api/v1/insights/gap-analysis?refresh=true')
       .set('Authorization', authHeader);
