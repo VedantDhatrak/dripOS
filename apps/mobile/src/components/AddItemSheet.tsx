@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -31,6 +30,90 @@ import {
 interface AddItemSheetProps {
   visible: boolean;
   onClose: () => void;
+}
+
+const TRACKING_PARAM_PREFIXES = ['utm_', 'pd_rd_', 'pf_rd_', 'hsa_'] as const;
+
+const TRACKING_PARAM_NAMES = new Set([
+  'fbclid',
+  'gclid',
+  'gbraid',
+  'wbraid',
+  'dclid',
+  'msclkid',
+  'yclid',
+  'twclid',
+  'ttclid',
+  'li_fat_id',
+  'mc_cid',
+  'mc_eid',
+  'igshid',
+  'igsh',
+  'si',
+  'ref',
+  'ref_',
+  'cmpid',
+  'aff_id',
+  'affid',
+  'affiliate_id',
+  'irclickid',
+  'clickid',
+  's_kwcid',
+  'ef_id',
+  '_hsenc',
+  '_hsmi',
+  'mkt_tok',
+  'spm',
+  'scm',
+  'pvid',
+  'dib',
+  'dib_tag',
+  'qid',
+  'crid',
+  'sprefix',
+  'share',
+  'share_id',
+  'shared_from',
+  'social_share',
+]);
+
+function isTrackingParam(key: string): boolean {
+  const lower = key.toLowerCase();
+  if (TRACKING_PARAM_NAMES.has(lower)) return true;
+  return TRACKING_PARAM_PREFIXES.some((prefix) => lower.startsWith(prefix));
+}
+
+function optimizeProductUrl(raw: string): string {
+  const match = raw.match(/(?:https?:\/\/|www\.)[^\s"'<>)\]]+/i);
+  if (!match) return raw.trim();
+
+  let candidate = match[0].replace(/[.,!?;:'")\]}>]+$/, '');
+  if (/^www\./i.test(candidate)) {
+    candidate = `https://${candidate}`;
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.search.length > 1) {
+      const kept = parsed.search
+        .slice(1)
+        .split('&')
+        .filter((pair) => {
+          if (!pair) return false;
+          const eqIdx = pair.indexOf('=');
+          const rawKey = eqIdx === -1 ? pair : pair.slice(0, eqIdx);
+          try {
+            return !isTrackingParam(decodeURIComponent(rawKey));
+          } catch {
+            return !isTrackingParam(rawKey);
+          }
+        });
+      parsed.search = kept.length > 0 ? `?${kept.join('&')}` : '';
+    }
+    return parsed.toString();
+  } catch {
+    return candidate;
+  }
 }
 
 export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
@@ -61,14 +144,12 @@ export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
     onClose();
   };
 
-  const extractFirstUrl = (raw: string): string => {
-    const match = raw.match(/https?:\/\/[^\s"'<>)\]]+/i);
-    return match ? match[0].replace(/[.,!?;:]+$/, '') : raw.trim();
-  };
-
   const handleImportUrl = async () => {
-    const extracted = extractFirstUrl(productUrl);
+    const extracted = optimizeProductUrl(productUrl);
     if (!extracted) return;
+    if (extracted !== productUrl) {
+      setProductUrl(extracted);
+    }
 
     setSavedLinkUrl(undefined);
     setLinkFallbackNote(undefined);
@@ -185,7 +266,7 @@ export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <Pressable style={styles.backdropDismiss} onPress={resetAndClose} />
         <GlassView variant="elevated" blur style={styles.sheet}>
@@ -315,7 +396,12 @@ export function AddItemSheet({ visible, onClose }: AddItemSheetProps) {
               <TextInput
                 value={productUrl}
                 onChangeText={(val) => {
-                  setProductUrl(val);
+                  const isPaste = val.length - productUrl.length > 2;
+                  const nextVal =
+                    isPaste && /(?:https?:\/\/|www\.)/i.test(val)
+                      ? optimizeProductUrl(val)
+                      : val;
+                  setProductUrl(nextVal);
                   if (linkFallbackNote) setLinkFallbackNote(undefined);
                 }}
                 autoCapitalize="none"
